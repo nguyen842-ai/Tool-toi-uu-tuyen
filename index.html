@@ -9,6 +9,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
     <style>
         /* CSS VARIABLES & SUPER ELLIPSE COMPACT MODE */
@@ -93,10 +94,9 @@
         .toast.show { opacity: 1; transform: translateY(0); }
         .toast.success { border-left: 4px solid var(--success); } .toast.error { border-left: 4px solid var(--danger); } .toast.warning { border-left: 4px solid var(--warning); }
 
-        /* BỔ SUNG: CSS highlight dòng trùng tọa độ */
+        /* Highlight dòng trùng tọa độ & lỗi tọa độ */
         .dup-coord-row td { background-color: #fef08a !important; }
         .dup-coord-row:hover td { background-color: #fde047 !important; }
-        /* BỔ SUNG: CSS highlight dòng lỗi tọa độ */
         .coord-error-row td { background-color: #fee2e2 !important; color: #991b1b !important; }
         .coord-error-row:hover td { background-color: #fecaca !important; }
     </style>
@@ -120,7 +120,7 @@
             <div class="upload-warning">BẢN ĐỒ QUY HOẠCH TUYẾN MASTER</div>
             <div class="flex gap-2 mb-2 w-full">
                 <button id="btnLoadData" class="btn btn-primary flex-1" onclick="loadDataFromSupabase()">📥 Tải dữ liệu hệ thống</button>
-                <input type="file" id="localFileInput" accept=".xlsx, .xls" class="hidden" onchange="handleLocalFileUpload(event)" multiple>
+                <input type="file" id="localFileInput" accept=".zip, .json, .xlsx, .xls" class="hidden" onchange="handleLocalFileUpload(event)" multiple>
                 <button class="btn btn-purple flex-1" onclick="document.getElementById('localFileInput').click()">📁 Upload file máy tính</button>
             </div>
             <div class="flex justify-between font-bold text-sm mb-2"><span>1. Tuyến:</span><span id="statusRoute" class="font-normal">(Chưa tải)</span></div>
@@ -241,7 +241,7 @@
 
 <script>
     /* =========================================
-1. STATE MANAGEMENT (CORE ARCHITECTURE)
+       1. STATE MANAGEMENT (CORE ARCHITECTURE)
        ========================================= */
     const AppState = {
         rawExcelData: [], 
@@ -249,7 +249,8 @@
         warningData: [],
         workingData: [],   
         historyStack: [],  
-        salesData: {},     
+        salesData: {},
+        salesMonths: ['T-2', 'T-1', 'T'],
         selectedEmployees: [], selectedDays: [],
         isOptimizedView: false, isFirstMapRender: true, isToolbarExpanded: true
     };
@@ -258,7 +259,8 @@
         SUPABASE_URL: 'https://mrqldgycwovpbmzdeuyz.supabase.co', 
         SUPABASE_ANON_KEY: 'sb_publishable_itZfZBVw7bxE184tGh7x8A_0_r-QB5p', 
         BUCKET: 'mappingdata',
-        FILE_ROUTE: 'tuyen.xlsx', 
+        SALES_BUCKET: 'data',
+        FILE_ROUTE: 'tuyen.zip', 
         HUB_URL: 'https://nguyen842-ai.github.io/Tong-hop-bao-cao/',
         DAYS_TEXT: ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'], 
         DAY_COLS: [11, 12, 13, 14, 15, 16, 17]
@@ -269,7 +271,7 @@
     const palettes_emp2 = { 'Thứ 2':{base:'#5b0f00',light:'#8b3f30',txt:'#fff'}, 'Thứ 3':{base:'#cc4125',light:'#e6b8af',txt:'#fff'}, 'Thứ 4':{base:'#ea9999',light:'#f4cccc',txt:'#000'}, 'Thứ 5':{base:'#f4cccc',light:'#fce5cd',txt:'#000'}, 'Thứ 6':{base:'#f9cb9c',light:'#fef0d9',txt:'#000'}, 'Thứ 7':{base:'#ffe599',light:'#fff2cc',txt:'#000'}, 'Chủ nhật':{base:'#b45f06',light:'#f6b26b',txt:'#fff'} };
 
     /* =========================================
-2. UTILS (SECURITY & UI)
+       2. UTILS (SECURITY & UI)
        ========================================= */
     const supabaseClient = window.supabase.createClient(CONSTANTS.SUPABASE_URL, CONSTANTS.SUPABASE_ANON_KEY);
     const map = L.map('map').setView([10.8231, 106.6297], 10);
@@ -319,7 +321,7 @@
         updateUndoButton();
         processDataAndRender();
         showToast("Đã hoàn tác thao tác vừa rồi", "warning");
-    }
+    };
     function updateUndoButton() {
         const btn = document.getElementById('btn-undo');
         if (AppState.historyStack.length > 0) { btn.disabled = false; btn.style.backgroundColor = '#ef4444'; } 
@@ -339,10 +341,174 @@
     }
 
     /* =========================================
-3. DATA LOADING & QUÉT LỖI NÂNG CẤP
+       3. DATA LOADING (JSZIP + AUTO 3M SALES)
        ========================================= */
+    function parseMonthNumber(val) {
+        if (val === undefined || val === null) return null;
+        const s = String(val).trim();
+        if (!s) return null;
+        let m = s.match(/^(?:m|t|thang|tháng|month)?\s*0?(\d{1,2})(?:[\/\-_]\d{2,4})?$/i);
+        if (m) {
+            const n = parseInt(m[1], 10);
+            if (n >= 1 && n <= 12) return n;
+        }
+        m = s.match(/\d{4}[\/\-_]0?(\d{1,2})/);
+        if (m) {
+            const n = parseInt(m[1], 10);
+            if (n >= 1 && n <= 12) return n;
+        }
+        m = s.match(/(?:^|[^0-9])(?:m|t)0?(\d{1,2})(?:[^0-9]|$)/i);
+        if (m) {
+            const n = parseInt(m[1], 10);
+            if (n >= 1 && n <= 12) return n;
+        }
+        return null;
+    }
+
+    function extractMonthFromFileName(fileName) {
+        const base = fileName.split('/').pop().replace(/\.(json|js)$/i, '');
+        let m = base.match(/(?:m|t|thang|month)[_\-\s]*0?(\d{1,2})(?:[^0-9]|$)/i);
+        if (m) {
+            const n = parseInt(m[1], 10);
+            if (n >= 1 && n <= 12) return n;
+        }
+        m = base.match(/\d{4}[_\-\s]+0?(\d{1,2})(?:[^0-9]|$)/);
+        if (m) {
+            const n = parseInt(m[1], 10);
+            if (n >= 1 && n <= 12) return n;
+        }
+        m = base.match(/^0?(\d{1,2})$/);
+        if (m) {
+            const n = parseInt(m[1], 10);
+            if (n >= 1 && n <= 12) return n;
+        }
+        return null;
+    }
+
+    function parseSalesNumber(val) {
+        if (typeof val === 'number') return isFinite(val) ? val : 0;
+        if (val === undefined || val === null) return 0;
+        const clean = String(val).replace(/,/g, '').replace(/\s/g, '');
+        const num = parseFloat(clean);
+        return isNaN(num) ? 0 : num;
+    }
+
+    function extractCustCode(row) {
+        const keys = ['cusCode', 'Mã KH', 'ma_kh', 'Customer ID', 'Ma_KH', 'Mã Khách Hàng', 'customer_code'];
+        for (let k of keys) {
+            if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
+                return String(row[k]).trim();
+            }
+        }
+        return '';
+    }
+
+    function extractSalesAmount(row) {
+        const keys = ['sales', 'Doanh số', 'doanh_so', 'Sales', 'DS', 'Thực Đạt', 'revenue', 'amount', 'value'];
+        for (let k of keys) {
+            if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
+                return parseSalesNumber(row[k]);
+            }
+        }
+        return null;
+    }
+
+    function addMonthRecord(monthBucketMap, year, month, custId, amount) {
+        if (!custId || !month || month < 1 || month > 12) return;
+        const ymKey = year * 100 + month;
+        if (!monthBucketMap.has(ymKey)) {
+            monthBucketMap.set(ymKey, { year: year, month: month, data: new Map() });
+        }
+        const mMap = monthBucketMap.get(ymKey).data;
+        mMap.set(custId, (mMap.get(custId) || 0) + (amount || 0));
+    }
+
+    function parseJsonOrJsContent(text) {
+        const trimmed = text.trim();
+        if (!trimmed) return null;
+        try {
+            return JSON.parse(trimmed);
+        } catch (e) {
+            // Fallback for .js files like "const dbSalesM10 = [...];"
+            try {
+                const match = trimmed.match(/=\s*(\[[\s\S]*\]|\{[\s\S]*\})\s*;?\s*$/);
+                if (match) return JSON.parse(match[1]);
+                const safeText = trimmed.replace(/export\s+/g, '');
+                const varMatch = safeText.match(/(?:const|let|var)\s+([a-zA-Z0-9_$]+)\s*=/);
+                if (varMatch) {
+                    return new Function(safeText + '; return ' + varMatch[1] + ';')();
+                }
+            } catch (err) {}
+        }
+        return null;
+    }
+
+    async function extractMonthsFromSalesZip(arrayBuffer, year, monthBucketMap) {
+        const zip = await JSZip.loadAsync(arrayBuffer);
+        const entries = Object.values(zip.files).filter(f =>
+            !f.dir &&
+            !f.name.startsWith('__MACOSX/') &&
+            /\.(json|js)$/i.test(f.name)
+        );
+
+        for (let entry of entries) {
+            const text = await entry.async('string');
+            const parsed = parseJsonOrJsContent(text);
+            if (!parsed) continue;
+
+            const fileMonth = extractMonthFromFileName(entry.name);
+
+            if (Array.isArray(parsed)) {
+                parsed.forEach(row => {
+                    if (!row || typeof row !== 'object') return;
+                    const custId = extractCustCode(row);
+                    if (!custId) return;
+
+                    // Case A: Row has direct M1..M12 or T1..T12 columns
+                    let hasDirectMonthCols = false;
+                    Object.keys(row).forEach(k => {
+                        const km = k.trim().match(/^(?:M|T)0?(\d{1,2})$/i);
+                        if (km) {
+                            const mNum = parseInt(km[1], 10);
+                            if (mNum >= 1 && mNum <= 12) {
+                                hasDirectMonthCols = true;
+                                addMonthRecord(monthBucketMap, year, mNum, custId, parseSalesNumber(row[k]));
+                            }
+                        }
+                    });
+                    if (hasDirectMonthCols) return;
+
+                    // Case B: Row has a month column or uses filename's month
+                    const rowMonthRaw = row.month ?? row.thang ?? row['Tháng'] ?? row.M ?? row.ky ?? row.period ?? row.date;
+                    const mNum = parseMonthNumber(rowMonthRaw) || fileMonth;
+                    const amt = extractSalesAmount(row);
+                    if (mNum && amt !== null) {
+                        addMonthRecord(monthBucketMap, year, mNum, custId, amt);
+                    }
+                });
+            } else if (typeof parsed === 'object') {
+                // Case C: Object keyed by month e.g. { "M10": [...], "M11": [...] } or { "10": [...] }
+                Object.keys(parsed).forEach(k => {
+                    const mNum = parseMonthNumber(k);
+                    const arr = parsed[k];
+                    if (mNum && Array.isArray(arr)) {
+                        arr.forEach(row => {
+                            if (!row || typeof row !== 'object') return;
+                            const custId = extractCustCode(row);
+                            const amt = extractSalesAmount(row);
+                            if (custId && amt !== null) {
+                                addMonthRecord(monthBucketMap, year, mNum, custId, amt);
+                            }
+                        });
+                    }
+                });
+            }
+        }
+    }
+
     async function loadSalesData() {
-        renderStatus('statusSales', '⌛ Đang tải...', '#ea580c');
+        renderStatus('statusSales', '⌛ Đang quét bucket data...', '#ea580c');
+        AppState.salesData = {};
         try {
             const { data: { session } } = await supabaseClient.auth.getSession();
             if (!session) { 
@@ -351,57 +517,100 @@
                 return; 
             }
 
-            let { data: urls } = await supabaseClient.storage.from('data').createSignedUrls(['dataM8.js','dataM9.js','dataM10.js','dataM11.js'], 60);
-            if (!urls || urls[0].error) urls = (await supabaseClient.storage.from(CONSTANTS.BUCKET).createSignedUrls(['data/dataM8.js','data/dataM9.js','data/dataM10.js','data/dataM11.js'], 60)).data;
-            
-            if (urls && urls.length > 0) {
-                for (let item of urls) {
-                    if (!item.error && item.signedUrl) {
-                        try {
-                            let res = await fetch(item.signedUrl);
-                            if (res.ok) {
-                                let text = await res.text();
-                                let mMatch = item.path.match(/M\d+/);
-                                let mName = mMatch ? mMatch[0] : 'M8'; 
-                                let arr = [];
-                                
-                                try {
-                                    let safeText = text.replace(/export\s+/g, '');
-                                    arr = new Function(`
-                                        ${safeText};
-                                        if (typeof dbSales${mName} !== 'undefined') return dbSales${mName};
-                                        if (typeof db_sales !== 'undefined') return db_sales;
-                                        if (typeof dbSales${mName} !== 'undefined') return dbSales;
-                                        return [];
-                                    `)();
-                                } catch(e) {
-                                    let regex = new RegExp(`dbSales${mName}\\s*=\\s*(\\[[\\s\\S]*?\\])\\s*(;|\n|$)`);
-                                    let match = text.match(regex);
-                                    if (match) {
-                                        try { arr = eval('(' + match[1] + ')'); } catch(err) {}
-                                    }
-                                }
-                                
-                                if (Array.isArray(arr) && arr.length > 0) {
-                                    arr.forEach(row => {
-                                        let ma_kh = row['cusCode'] || row['Mã KH'] || row['ma_kh'] || row['Customer ID'] || row['Ma_KH'] || row['Mã Khách Hàng'];
-                                        let ds = row['sales'] || row['Doanh số'] || row['doanh_so'] || row['Sales'] || row['DS'] || row['Thực Đạt'];
-                                        
-                                        if (ma_kh !== undefined && ma_kh !== null && ds !== undefined && ds !== null) {
-                                            let id = ma_kh.toString().trim();
-                                            if (!AppState.salesData[id]) AppState.salesData[id] = {};
-                                            let cleanDs = ds.toString().replace(/,/g, '').replace(/\s/g, '');
-                                            AppState.salesData[id][mName] = parseFloat(cleanDs) || 0;
-                                        }
-                                    });
-                                }
-                            }
-                        } catch(e) {}
-                    }
-                }
-                renderStatus('statusSales', '✅ Tải thành công', '#16a34a');
+            const { data: files, error: listErr } = await supabaseClient.storage
+                .from(CONSTANTS.SALES_BUCKET)
+                .list('', { limit: 100 });
+
+            if (listErr || !files) {
+                throw new Error("Không thể quét bucket " + CONSTANTS.SALES_BUCKET);
             }
-        } catch (e) { renderStatus('statusSales', '❌ Lỗi', '#dc2626'); }
+
+            // Lọc file kết thúc bằng 4 chữ số năm + .zip (vd data2026.zip, data2027.zip)
+            const zipFiles = files
+                .map(f => {
+                    const m = f.name.match(/(\d{4})\.zip$/i);
+                    return m ? { name: f.name, year: parseInt(m[1], 10) } : null;
+                })
+                .filter(Boolean)
+                .sort((a, b) => b.year - a.year);
+
+            if (zipFiles.length === 0) {
+                renderStatus('statusSales', '⚠️ Không có file dataYYYY.zip', '#d97706');
+                return;
+            }
+
+            const monthBucketMap = new Map();
+            const usedZips = [];
+
+            // Giải nén file năm mới nhất; nếu chưa đủ 3 tháng thì giải nén thêm năm liền trước
+            for (let i = 0; i < zipFiles.length && i < 2; i++) {
+                const zf = zipFiles[i];
+                const { data: signed, error: signErr } = await supabaseClient.storage
+                    .from(CONSTANTS.SALES_BUCKET)
+                    .createSignedUrl(zf.name, 60);
+
+                if (signErr || !signed || !signed.signedUrl) continue;
+
+                const res = await fetch(signed.signedUrl);
+                if (!res.ok) continue;
+
+                await extractMonthsFromSalesZip(await res.arrayBuffer(), zf.year, monthBucketMap);
+                usedZips.push(zf.name);
+
+                if (monthBucketMap.size >= 3) break;
+            }
+
+            if (monthBucketMap.size === 0) {
+                renderStatus('statusSales', '⚠️ Không đọc được tháng doanh số', '#d97706');
+                return;
+            }
+
+            // Lấy 3 tháng mới nhất (year*100 + month giảm dần), sau đó đảo lại thành cũ -> mới
+            const top3 = Array.from(monthBucketMap.entries())
+                .sort((a, b) => b[0] - a[0])
+                .slice(0, 3)
+                .reverse()
+                .map(entry => entry[1]);
+
+            const uniqueYears = new Set(top3.map(t => t.year));
+            const multiYear = uniqueYears.size > 1;
+
+            const labels = top3.map(t =>
+                multiYear ? ('M' + t.month + '/' + String(t.year).slice(-2)) : ('M' + t.month)
+            );
+            AppState.salesMonths = labels;
+
+            // Cộng dồn vào AppState.salesData[ma_kh][label]
+            top3.forEach((item, idx) => {
+                const label = labels[idx];
+                item.data.forEach((amount, custId) => {
+                    if (!AppState.salesData[custId]) AppState.salesData[custId] = {};
+                    AppState.salesData[custId][label] = (AppState.salesData[custId][label] || 0) + amount;
+                });
+            });
+
+            renderStatus('statusSales', '✅ ' + usedZips.join(' + ') + ' (' + labels.join(', ') + ')', '#16a34a');
+        } catch (e) {
+            console.error(e);
+            renderStatus('statusSales', '❌ Lỗi tải doanh số', '#dc2626');
+        }
+    }
+
+    async function parseRouteZipBuffer(arrayBuffer) {
+        const zip = await JSZip.loadAsync(arrayBuffer);
+        const validFiles = Object.values(zip.files).filter(f => !f.dir && !f.name.startsWith('__MACOSX/'));
+        const jsonEntry = validFiles.find(f => /\.json$/i.test(f.name));
+        if (jsonEntry) {
+            const text = await jsonEntry.async('string');
+            return JSON.parse(text);
+        }
+        const xlsxEntry = validFiles.find(f => /\.xlsx?$/i.test(f.name));
+        if (xlsxEntry) {
+            const buf = await xlsxEntry.async('arraybuffer');
+            const wb = XLSX.read(buf, { type: 'array' });
+            return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+        }
+        throw new Error("Không tìm thấy file .json hoặc .xlsx trong file nén .zip");
     }
 
     function processRawExcelData(jsonRouteList) {
@@ -438,7 +647,6 @@
                     daysCount++;
                     if (dayName === 'Chủ nhật') itemWarn.errors.add("Tuyến rơi vào Chủ nhật");
 
-                    // Đẩy cả khách có tọa độ và lỗi tọa độ vào data
                     rawValid.push({ 
                         rawIndex: idx, sttRaw: sttRaw, area, npp, nv, ma_kh, ten_kh, dia_chi, 
                         thu: dayName, lat: isValidCoord ? lat : '', lng: isValidCoord ? lng : '', 
@@ -451,22 +659,18 @@
                 itemWarn.errors.add("Trùng " + daysCount + " ngày trong 1 tuần");
             }
 
-            // Gom nhóm tọa độ bằng Set() để tự động loại bỏ trùng lặp
             if (isValidCoord) {
                 let coordKey = lat.toFixed(5) + "_" + lng.toFixed(5);
                 if (!coordMap.has(coordKey)) {
                     coordMap.set(coordKey, new Map());
                 }
-                // [TÍNH NĂNG BỔ SUNG] Lưu Mã KH cùng Object chứa Tên KH và Mã NV
                 coordMap.get(coordKey).set(ma_kh, { ten_kh: ten_kh, nv: nv });
             }
         });
 
-        // [TÍNH NĂNG BỔ SUNG] Quét nhanh các tọa độ có >= 2 MÃ KH KHÁC NHAU
         coordMap.forEach((custMap) => {
             if (custMap.size > 1) { 
                 let allCustList = Array.from(custMap.entries()); 
-                
                 custMap.forEach((info, ma_kh) => {
                     let otherCusts = allCustList
                         .filter(item => item[0] !== ma_kh)
@@ -479,13 +683,12 @@
                     
                     if (warnMap.has(ma_kh)) {
                         warnMap.get(ma_kh).errors.add("Trùng tọa độ với: " + otherCusts);
-                        warnMap.get(ma_kh).isDuplicateCoord = true; // Cờ đánh dấu để bôi vàng
+                        warnMap.get(ma_kh).isDuplicateCoord = true;
                     }
                 });
             }
         });
 
-        // Gán cờ báo lỗi trùng tọa độ cho data hợp lệ để render bảng
         rawValid.forEach(r => {
             if (warnMap.has(r.ma_kh) && warnMap.get(r.ma_kh).isDuplicateCoord) {
                 r.isDuplicateCoord = true;
@@ -508,58 +711,76 @@
         if (!files || files.length === 0) return;
         if (files.length > 2) return showToast("Tối đa 2 file một lúc!", 'warning');
         
-        renderStatus('statusRoute', '⌛ Đang đọc...', '#ea580c'); await loadSalesData(); 
+        renderStatus('statusRoute', '⌛ Đang đọc...', '#ea580c');
+        await loadSalesData(); 
         let allJson = [];
         try {
-            for(let i=0; i<files.length; i++) {
-                let ws = XLSX.read(await files[i].arrayBuffer(), {type: 'array'});
-                let json = XLSX.utils.sheet_to_json(ws.Sheets[ws.SheetNames[0]], {header: 1});
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const fName = file.name.toLowerCase();
+                let json = [];
+                if (fName.endsWith('.zip')) {
+                    json = await parseRouteZipBuffer(await file.arrayBuffer());
+                } else if (fName.endsWith('.json')) {
+                    json = JSON.parse(await file.text());
+                } else {
+                    const ws = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+                    json = XLSX.utils.sheet_to_json(ws.Sheets[ws.SheetNames[0]], { header: 1 });
+                }
                 if (i > 0 && json.length > 0) json.shift();
                 allJson = allJson.concat(json);
             }
             AppState.rawExcelData = allJson; 
             processRawExcelData(allJson); 
-            renderStatus('statusRoute', '✅ Đã tải file', '#16a34a'); setupFilters(true);
-        } catch (err) { renderStatus('statusRoute', '❌ Lỗi đọc', '#dc2626'); showToast('Lỗi cấu trúc Excel', 'error'); }
+            renderStatus('statusRoute', '✅ Đã tải file local', '#16a34a');
+            setupFilters(true);
+        } catch (err) {
+            console.error(err);
+            renderStatus('statusRoute', '❌ Lỗi đọc', '#dc2626');
+            showToast('Lỗi cấu trúc file (hỗ trợ .zip, .json, .xlsx)', 'error');
+        }
     }
 
     async function loadDataFromSupabase() {
         const btn = document.getElementById('btnLoadData');
         btn.disabled = true; 
-        renderStatus('statusRoute', '⌛ Đang tải...', '#ea580c'); 
+        renderStatus('statusRoute', '⌛ Đang tải tuyen.zip...', '#ea580c'); 
         
         await loadSalesData();
         try {
             const { data: { session } } = await supabaseClient.auth.getSession();
             if (!session) { 
-                alert("Phiên làm việc hết hạn. Vui lòng đăng nhập lại."); 
-                window.location.href = CONSTANTS.HUB_URL; 
+                showToast("Phiên làm việc hết hạn. Đang chuyển về trang đăng nhập...", "error");
+                setTimeout(() => { window.location.href = CONSTANTS.HUB_URL; }, 1500);
                 return; 
             }
 
-            let { data: signedUrls, error } = await supabaseClient.storage.from(CONSTANTS.BUCKET).createSignedUrls([CONSTANTS.FILE_ROUTE], 60);
-            if (error || !signedUrls || signedUrls.length < 1) throw new Error("Lỗi xác thực file.");
+            let { data: signedUrls, error } = await supabaseClient.storage
+                .from(CONSTANTS.BUCKET)
+                .createSignedUrls([CONSTANTS.FILE_ROUTE], 60);
+            if (error || !signedUrls || signedUrls.length < 1 || signedUrls[0].error) {
+                throw new Error("Lỗi xác thực file " + CONSTANTS.FILE_ROUTE);
+            }
 
             let resRoute = await fetch(signedUrls[0].signedUrl);
-            if (!resRoute.ok) throw new Error("Lỗi tải file Route");
+            if (!resRoute.ok) throw new Error("Lỗi tải file " + CONSTANTS.FILE_ROUTE);
 
-            let ws = XLSX.read(await resRoute.arrayBuffer(), {type: 'array'});
-            let json = XLSX.utils.sheet_to_json(ws.Sheets[ws.SheetNames[0]], {header: 1});
+            let json = await parseRouteZipBuffer(await resRoute.arrayBuffer());
             AppState.rawExcelData = json; 
             processRawExcelData(json);
             
-            renderStatus('statusRoute', '✅ Đã tải DB', '#16a34a'); 
+            renderStatus('statusRoute', '✅ Đã tải tuyen.zip', '#16a34a'); 
             setupFilters(false);
         } catch (err) { 
             console.error(err);
             renderStatus('statusRoute', '❌ Lỗi DB', '#dc2626'); 
-            showToast('Lỗi tải từ DB', 'error'); 
+            showToast('Lỗi tải tuyen.zip từ DB', 'error'); 
         } 
         finally { btn.disabled = false; }
     }
 
     /* =========================================
-4. UI FILTERS & CHIPS (SẮP XẾP CHUẨN T2 -> CN)
+       4. UI FILTERS & CHIPS (SẮP XẾP CHUẨN T2 -> CN)
        ========================================= */
     function renderNVCheckboxes(nvList) {
         const container = document.getElementById('nv-checkbox-list');
@@ -567,7 +788,6 @@
             container.innerHTML = '<span class="text-muted text-xs text-center">-- Chưa có dữ liệu --</span>';
             return;
         }
-        // Gỡ backtick lồng để chống lỗi Syntax Error
         container.innerHTML = nvList.map(nv => 
             '<label class="nv-checkbox-item">' +
                 '<input type="checkbox" value="' + escapeHTML(nv) + '" onchange="handleNVCheckboxChange(this)">' +
@@ -597,11 +817,9 @@
             return;
         }
 
-        // Lấy giá trị Khu vực và NPP hiện tại đang chọn
         const selArea = document.getElementById('sel-area').value;
         const selNPP = document.getElementById('sel-npp').value;
 
-        // Ép điều kiện lọc phải Khớp Tên NV + Khớp Khu vực + Khớp NPP
         let activeWarnings = AppState.warningData.filter(r => 
             AppState.selectedEmployees.includes(r.nv) && r.area === selArea && r.npp === selNPP
         );
@@ -619,7 +837,6 @@
             document.getElementById('warning-section').classList.add('hidden');
         }
 
-        // Ép điều kiện lọc vào dữ liệu Working Data
         AppState.workingData = structuredClone(AppState.sourceData.filter(r => 
             AppState.selectedEmployees.includes(r.nv) && r.area === selArea && r.npp === selNPP
         ));
@@ -645,7 +862,6 @@
         const selArea = document.getElementById('sel-area'); 
         const selNPP = document.getElementById('sel-npp');
         
-        // Cho phép cả DB và Local file đều chạy qua bộ lọc Area -> NPP -> NV
         selArea.innerHTML = '<option value="">-- Chọn Khu vực --</option>' + [...new Set(AppState.sourceData.map(r => r.area))].sort().map(a => '<option value="' + escapeHTML(a) + '">' + escapeHTML(a) + '</option>').join('');
         selArea.disabled = false;
         
@@ -681,29 +897,29 @@
     function updateLegendUI(count) {
         const container = document.getElementById('legend-container'); container.classList.remove('hidden');
         if (count <= 1) {
-            container.innerHTML = `<div class="flex gap-2 flex-wrap items-center">
-                <span class="flex items-center gap-1"><span class="legend-box legend-circle bg-slate-500"></span> F4 thuần</span>
-                <span class="flex items-center gap-1"><span class="legend-box bg-slate-500"></span> F2 thuần</span>
-                <span class="flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24"><path fill="#64748b" stroke="white" stroke-width="1.5" d="M12 2 L22 21 L2 21 Z"/></svg> Tuyến trộn (F4+F2)</span>
-                <div style="width:1px;height:12px;background:#cbd5e1;margin:0 4px;"></div>
-                <span class="flex items-center gap-1"><span class="legend-box" style="background:#22c55e;"></span> T2</span>
-                <span class="flex items-center gap-1"><span class="legend-box" style="background:#ef4444;"></span> T3</span>
-                <span class="flex items-center gap-1"><span class="legend-box" style="background:#a855f7;"></span> T4</span>
-                <span class="flex items-center gap-1"><span class="legend-box" style="background:#eab308;"></span> T5</span>
-                <span class="flex items-center gap-1"><span class="legend-box" style="background:#000000;"></span> T6</span>
-                <span class="flex items-center gap-1"><span class="legend-box" style="background:#3b82f6;"></span> T7</span>
-                <span class="flex items-center gap-1"><span class="legend-box" style="background:#f97316;"></span> CN</span>
-            </div>`;
+            container.innerHTML = '<div class="flex gap-2 flex-wrap items-center">' +
+                '<span class="flex items-center gap-1"><span class="legend-box legend-circle bg-slate-500"></span> F4 thuần</span>' +
+                '<span class="flex items-center gap-1"><span class="legend-box bg-slate-500"></span> F2 thuần</span>' +
+                '<span class="flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24"><path fill="#64748b" stroke="white" stroke-width="1.5" d="M12 2 L22 21 L2 21 Z"/></svg> Tuyến trộn (F4+F2)</span>' +
+                '<div style="width:1px;height:12px;background:#cbd5e1;margin:0 4px;"></div>' +
+                '<span class="flex items-center gap-1"><span class="legend-box" style="background:#22c55e;"></span> T2</span>' +
+                '<span class="flex items-center gap-1"><span class="legend-box" style="background:#ef4444;"></span> T3</span>' +
+                '<span class="flex items-center gap-1"><span class="legend-box" style="background:#a855f7;"></span> T4</span>' +
+                '<span class="flex items-center gap-1"><span class="legend-box" style="background:#eab308;"></span> T5</span>' +
+                '<span class="flex items-center gap-1"><span class="legend-box" style="background:#000000;"></span> T6</span>' +
+                '<span class="flex items-center gap-1"><span class="legend-box" style="background:#3b82f6;"></span> T7</span>' +
+                '<span class="flex items-center gap-1"><span class="legend-box" style="background:#f97316;"></span> CN</span>' +
+            '</div>';
         } else {
-            container.innerHTML = `<div class="flex gap-3 flex-wrap mb-1">
-                <span class="flex items-center gap-1"><span class="legend-box legend-circle bg-slate-500"></span> F4 thuần</span>
-                <span class="flex items-center gap-1"><span class="legend-box bg-slate-500"></span> F2 thuần</span>
-                <span class="flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24"><path fill="#64748b" stroke="white" stroke-width="1.5" d="M12 2 L22 21 L2 21 Z"/></svg> Tuyến trộn (F4+F2)</span>
-            </div>
-            <div class="border-t border-slate-200 pt-1 flex-col gap-1">
-                <div class="flex gap-2 items-center"><span style="width:35px;font-weight:600;">NV 1:</span><span class="legend-box" style="background:#0d2b47;" title="T2"></span><span class="legend-box" style="background:#1155cc;" title="T3"></span><span class="legend-box" style="background:#9fc5e8;" title="T4"></span><span class="legend-box" style="background:#8e7cc3;" title="T5"></span><span class="legend-box" style="background:#d9d2e9;" title="T6"></span><span class="legend-box" style="background:#ead1dc;" title="T7"></span></div>
-                <div class="flex gap-2 items-center"><span style="width:35px;font-weight:600;">NV 2:</span><span class="legend-box" style="background:#5b0f00;" title="T2"></span><span class="legend-box" style="background:#cc4125;" title="T3"></span><span class="legend-box" style="background:#ea9999;" title="T4"></span><span class="legend-box" style="background:#f4cccc;" title="T5"></span><span class="legend-box" style="background:#f9cb9c;" title="T6"></span><span class="legend-box" style="background:#ffe599;" title="T7"></span></div>
-            </div>`;
+            container.innerHTML = '<div class="flex gap-3 flex-wrap mb-1">' +
+                '<span class="flex items-center gap-1"><span class="legend-box legend-circle bg-slate-500"></span> F4 thuần</span>' +
+                '<span class="flex items-center gap-1"><span class="legend-box bg-slate-500"></span> F2 thuần</span>' +
+                '<span class="flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24"><path fill="#64748b" stroke="white" stroke-width="1.5" d="M12 2 L22 21 L2 21 Z"/></svg> Tuyến trộn (F4+F2)</span>' +
+            '</div>' +
+            '<div class="border-t border-slate-200 pt-1 flex-col gap-1">' +
+                '<div class="flex gap-2 items-center"><span style="width:35px;font-weight:600;">NV 1:</span><span class="legend-box" style="background:#0d2b47;" title="T2"></span><span class="legend-box" style="background:#1155cc;" title="T3"></span><span class="legend-box" style="background:#9fc5e8;" title="T4"></span><span class="legend-box" style="background:#8e7cc3;" title="T5"></span><span class="legend-box" style="background:#d9d2e9;" title="T6"></span><span class="legend-box" style="background:#ead1dc;" title="T7"></span></div>' +
+                '<div class="flex gap-2 items-center"><span style="width:35px;font-weight:600;">NV 2:</span><span class="legend-box" style="background:#5b0f00;" title="T2"></span><span class="legend-box" style="background:#cc4125;" title="T3"></span><span class="legend-box" style="background:#ea9999;" title="T4"></span><span class="legend-box" style="background:#f4cccc;" title="T5"></span><span class="legend-box" style="background:#f9cb9c;" title="T6"></span><span class="legend-box" style="background:#ffe599;" title="T7"></span></div>' +
+            '</div>';
         }
     }
 
@@ -737,7 +953,7 @@
     }
 
     /* =========================================
-5. USER MUTATIONS (LIVE SYNC)
+       5. USER MUTATIONS (LIVE SYNC)
        ========================================= */
     window.handleRouteToggle = function() {
         AppState.isOptimizedView = document.querySelector('input[name="routeType"]:checked').value === 'optimized';
@@ -788,18 +1004,17 @@
     };
 
     /* =========================================
-6. RENDER LOGIC
+       6. RENDER LOGIC
        ========================================= */
     function getRouteStatsForGroup(groupData) {
         let dist = 0;
         if (!groupData || groupData.length === 0) return { count: 0, dist: 0 };
-        // Bỏ qua khách lỗi tọa độ khi tính KM
         let validGroup = groupData.filter(r => !r.isCoordError);
         let sorted = [...validGroup].sort((a,b) => a._ai_order - b._ai_order);
         for(let i = 0; i < sorted.length - 1; i++) {
             dist += getHaversine14(sorted[i].lat, sorted[i].lng, sorted[i+1].lat, sorted[i+1].lng);
         }
-        return { count: groupData.length, dist: dist }; // Vẫn giữ nguyên đếm tổng số khách
+        return { count: groupData.length, dist: dist };
     }
 
     function renderComparisonTable() {
@@ -807,23 +1022,21 @@
         const tbody = document.getElementById('comp-body'); 
         const tfoot = document.getElementById('comp-foot');
         
-        thead.innerHTML = `<tr>
-            <th class="sticky-header">Thứ</th>
-            <th class="sticky-header">Nhóm Tuyến</th>
-            <th class="sticky-header">Khách ( tuyến Gốc)</th>
-            <th class="sticky-header">Khách (tuyến Mới)</th>
-            <th class="sticky-header text-right">Km (tuyến Mới)</th>
-        </tr>`;
+        thead.innerHTML = '<tr>' +
+            '<th class="sticky-header">Thứ</th>' +
+            '<th class="sticky-header">Nhóm Tuyến</th>' +
+            '<th class="sticky-header">Khách ( tuyến Gốc)</th>' +
+            '<th class="sticky-header">Khách (tuyến Mới)</th>' +
+            '<th class="sticky-header text-right">Km (tuyến Mới)</th>' +
+        '</tr>';
         
         let tOldCount=0, tNewCount=0, tNewDist=0;
         let htmlRows = [];
 
-        // Lấy Khu vực và NPP để lọc
         const selArea = document.getElementById('sel-area').value;
         const selNPP = document.getElementById('sel-npp').value;
 
         AppState.selectedDays.forEach(day => {
-            // Lọc dữ liệu gốc khắt khe hơn theo cả Area và NPP
             let origDayData = AppState.sourceData.filter(r => 
                 r.thu === day && AppState.selectedEmployees.includes(r.nv) && r.area === selArea && r.npp === selNPP
             );
@@ -852,33 +1065,32 @@
 
                 let pBase = (palettes_single[day] || palettes_single['Thứ 2']).base;
 
-                htmlRows.push(`<tr>
-                    <td style="font-weight:bold; color: ${pBase}; text-align: center;">${day}</td>
-                    <td style="text-align:center; font-weight:bold; color:#0f766e; background:#f0fdfa;">${g.label}</td>
-                    <td style="text-align:center;">${oldStats.count}</td>
-                    <td style="text-align:center; font-weight:bold; color:#f59e0b;">${AppState.isOptimizedView ? newStats.count : '--'}</td>
-                    <td class="text-right" style="color:#f59e0b; font-weight:bold;">${AppState.isOptimizedView ? formatNum(newStats.dist) : '--'}</td>
-                </tr>`);
+                htmlRows.push('<tr>' +
+                    '<td style="font-weight:bold; color:' + pBase + '; text-align: center;">' + day + '</td>' +
+                    '<td style="text-align:center; font-weight:bold; color:#0f766e; background:#f0fdfa;">' + g.label + '</td>' +
+                    '<td style="text-align:center;">' + oldStats.count + '</td>' +
+                    '<td style="text-align:center; font-weight:bold; color:#f59e0b;">' + (AppState.isOptimizedView ? newStats.count : '--') + '</td>' +
+                    '<td class="text-right" style="color:#f59e0b; font-weight:bold;">' + (AppState.isOptimizedView ? formatNum(newStats.dist) : '--') + '</td>' +
+                '</tr>');
             });
         });
         
         tbody.innerHTML = htmlRows.join('');
         
-        tfoot.innerHTML = `<tr>
-            <td colspan="2" style="font-weight:bold; text-align:right;">TỔNG CÁC NHÓM</td>
-            <td style="text-align:center; font-weight:bold;">${tOldCount}</td>
-            <td style="text-align:center; font-weight:bold; color:#f59e0b;">${AppState.isOptimizedView ? tNewCount : '--'}</td>
-            <td class="text-right" style="color:#f59e0b; font-weight:bold;">${AppState.isOptimizedView ? formatNum(tNewDist) + ' km' : '--'}</td>
-        </tr>`;
+        tfoot.innerHTML = '<tr>' +
+            '<td colspan="2" style="font-weight:bold; text-align:right;">TỔNG CÁC NHÓM</td>' +
+            '<td style="text-align:center; font-weight:bold;">' + tOldCount + '</td>' +
+            '<td style="text-align:center; font-weight:bold; color:#f59e0b;">' + (AppState.isOptimizedView ? tNewCount : '--') + '</td>' +
+            '<td class="text-right" style="color:#f59e0b; font-weight:bold;">' + (AppState.isOptimizedView ? formatNum(tNewDist) + ' km' : '--') + '</td>' +
+        '</tr>';
     }
 
-   function processDataAndRender() {
+    function processDataAndRender() {
         const selArea = document.getElementById('sel-area').value;
         const selNPP = document.getElementById('sel-npp').value;
         
         let activeData = AppState.isOptimizedView ? AppState.workingData : AppState.sourceData;
         
-        // Khóa chặt việc render đúng 3 biến: Tên NV + Khu vực + NPP
         activeData = activeData.filter(r => 
             AppState.selectedEmployees.includes(r.nv) && 
             AppState.selectedDays.includes(r.thu) && 
@@ -908,18 +1120,17 @@
                     if(group.length === 0) return;
                     group.sort((a, b) => (a._ai_order || 999) - (b._ai_order || 999));
                     let coords = [];
-                        group.forEach((row, i) => {
+                    group.forEach((row, i) => {
                         let stt = row._ai_order !== 999 ? row._ai_order : i + 1;
                         row._map_stt = stt; 
 
-                        // NẾU KHÁCH LỖI TỌA ĐỘ -> BỎ QUA KHÔNG VẼ LÊN BẢN ĐỒ
                         if (row.isCoordError) return;
 
                         coords.push([row.lat, row.lng]); allLatLngs.push([row.lat, row.lng]);
                         
                         let iconHtml = shape === 'marker-triangle'
-                            ? `<div aria-label="Tuyến ${day}" style="position:relative; width: 26px; height: 26px; display:flex; align-items:center; justify-content:center;"><svg width="26" height="26" viewBox="0 0 24 24" style="position:absolute; top:0; left:0; z-index: 1;"><path fill="${bg}" stroke="white" stroke-width="1.5" d="M12 2 L22 21 L2 21 Z"/></svg><span style="position:relative; z-index: 2; color:${txt}; font-size:11px; font-weight:bold; margin-top: 4px;">${stt}</span></div>`
-                            : `<div aria-label="Tuyến ${day}" class="route-marker ${shape}" style="background-color: ${bg}; color: ${txt};">${stt}</div>`;
+                            ? '<div aria-label="Tuyến ' + day + '" style="position:relative; width: 26px; height: 26px; display:flex; align-items:center; justify-content:center;"><svg width="26" height="26" viewBox="0 0 24 24" style="position:absolute; top:0; left:0; z-index: 1;"><path fill="' + bg + '" stroke="white" stroke-width="1.5" d="M12 2 L22 21 L2 21 Z"/></svg><span style="position:relative; z-index: 2; color:' + txt + '; font-size:11px; font-weight:bold; margin-top: 4px;">' + stt + '</span></div>'
+                            : '<div aria-label="Tuyến ' + day + '" class="route-marker ' + shape + '" style="background-color: ' + bg + '; color: ' + txt + ';">' + stt + '</div>';
                         
                         let markerId = row.ma_kh + "_" + day + "_" + empIdx; seenIds.add(markerId);
                         
@@ -963,30 +1174,30 @@
     function renderDetailTable(data) {
         const thead = document.getElementById('table-head'); 
         const tbody = document.getElementById('table-body');
+        const months = AppState.salesMonths.length === 3 ? AppState.salesMonths : ['T-2', 'T-1', 'T'];
 
-        // Khử toàn bộ backtick lồng (nested template literal) để chống lỗi Syntax
         const thDays = CONSTANTS.DAYS_TEXT.map(d => '<th class="sticky-header" style="top:29px; width:35px; z-index: 2;">' + d.replace('Thứ ','T').replace('Chủ nhật','CN') + '</th>').join('');
         const thW = ['W1','W2','W3','W4'].map(w => '<th class="sticky-header" style="top:29px; width:30px; z-index: 2;">' + w + '</th>').join('');
-        const thM = ['M8','M9','M10','M11'].map(m => '<th class="sticky-header ds-col" style="top:29px; width:50px; z-index: 2;">' + m + '</th>').join('');
+        const thM = months.map(m => '<th class="sticky-header ds-col" style="top:29px; width:55px; z-index: 2;">' + escapeHTML(m) + '</th>').join('');
 
-        thead.innerHTML = `
-        <tr>
-            <th class="sticky-header" rowspan="2" style="z-index: 3;">STT</th>
-            <th class="sticky-header" rowspan="2" style="width:30px; z-index: 3;" title="Loại khách">🗑️</th>
-            <th class="sticky-header" rowspan="2" style="z-index: 3;">Mã KH</th>
-            <th class="sticky-header" rowspan="2" style="z-index: 3;">Tên KH</th>
-            <th class="sticky-header" colspan="7" style="z-index: 3;">Lộ trình</th>
-            <th class="sticky-header" colspan="4" style="z-index: 3;">Tần Suất</th>
-            <th class="sticky-header ds-col" colspan="4" style="z-index: 3;">Doanh Số (đ)</th>
-            <th class="sticky-header coord-col" colspan="2" style="z-index: 3;">Tọa Độ</th>
-        </tr>
-        <tr>
-            ${thDays}
-            ${thW}
-            ${thM}
-            <th class="sticky-header coord-col" style="top:29px; width:60px; z-index: 2;">Lat</th>
-            <th class="sticky-header coord-col" style="top:29px; width:60px; z-index: 2;">Lng</th>
-        </tr>`;
+        thead.innerHTML =
+            '<tr>' +
+                '<th class="sticky-header" rowspan="2" style="z-index: 3;">STT</th>' +
+                '<th class="sticky-header" rowspan="2" style="width:30px; z-index: 3;" title="Loại khách">🗑️</th>' +
+                '<th class="sticky-header" rowspan="2" style="z-index: 3;">Mã KH</th>' +
+                '<th class="sticky-header" rowspan="2" style="z-index: 3;">Tên KH</th>' +
+                '<th class="sticky-header" colspan="7" style="z-index: 3;">Lộ trình</th>' +
+                '<th class="sticky-header" colspan="4" style="z-index: 3;">Tần Suất</th>' +
+                '<th class="sticky-header ds-col" colspan="3" style="z-index: 3;">Doanh Số (đ)</th>' +
+                '<th class="sticky-header coord-col" colspan="2" style="z-index: 3;">Tọa Độ</th>' +
+            '</tr>' +
+            '<tr>' +
+                thDays +
+                thW +
+                thM +
+                '<th class="sticky-header coord-col" style="top:29px; width:60px; z-index: 2;">Lat</th>' +
+                '<th class="sticky-header coord-col" style="top:29px; width:60px; z-index: 2;">Lng</th>' +
+            '</tr>';
         
         let htmlRows = [];
         let baseData = AppState.isOptimizedView ? AppState.workingData : AppState.sourceData;
@@ -1006,14 +1217,15 @@
             const getW = (hasW) => hasW ? '<span style="color:#1e40af; font-weight:900; font-size:14px;">x</span>' : '';
             
             const isF4 = row.freq === 'F4'; const isF21 = row.freq === 'F2-1'; const isF22 = row.freq === 'F2-2';
-
-            let dsKH = AppState.salesData[row.ma_kh] || {};
-            let dsM8 = formatNum(dsKH['M8'] || 0); let dsM9 = formatNum(dsKH['M9'] || 0);
-            let dsM10 = formatNum(dsKH['M10'] || 0); let dsM11 = formatNum(dsKH['M11'] || 0);
+            const dsKH = AppState.salesData[row.ma_kh] || {};
+            const salesCellsHtml = months.map((m, idx) => {
+                const val = formatNum(dsKH[m] || 0);
+                const bg = idx % 2 === 0 ? '#fffbeb' : '#fef3c7';
+                return '<td class="text-right" style="background:' + bg + ';">' + (val !== '0' ? val : '-') + '</td>';
+            }).join('');
             
             let displaySTT = row._map_stt || (row._ai_order !== 999 ? row._ai_order : (row.sttRaw || row.rawIndex || ""));
             
-            /// Kiểm tra lỗi để gán class bôi màu & tooltip địa chỉ
             let trClass = "hover-row";
             let trTitle = "";
             if (row.isCoordError) {
@@ -1033,34 +1245,31 @@
             let freq3Html = '<td class="edit-cell" style="text-align:center; background:#f0fdfa;" onclick="toggleFreq(\'' + row.ma_kh + '\', \'W3\')">' + getW(isF4 || isF21) + '</td>';
             let freq4Html = '<td class="edit-cell" style="text-align:center; background:#f0fdfa;" onclick="toggleFreq(\'' + row.ma_kh + '\', \'W4\')">' + getW(isF4 || isF22) + '</td>';
 
-            htmlRows.push(`
-                <tr id="row-${row.ma_kh}" class="${trClass}" title="${trTitle}" onmouseenter="highlightMarker('${row.ma_kh}')" onmouseleave="resetHighlightMarker('${row.ma_kh}')">
-                    <td style="text-align:center;">
-                        <input type="number" class="stt-input" value="${displaySTT}" onchange="updateOrder('${row.ma_kh}', '${row.thu}', this.value)">
-                    </td>
-                    <td class="text-center"><button class="btn-remove" onclick="removeCustomer('${row.ma_kh}')">×</button></td>
-                    <td style="font-weight:600; color:#1e40af;">${escapeHTML(row.ma_kh)}</td>
-                    <td style="white-space: normal;">${escapeHTML(row.ten_kh)}</td>
-                    ${daysHtml}
-                    ${freq1Html}
-                    ${freq2Html}
-                    ${freq3Html}
-                    ${freq4Html}
-                    <td class="text-right" style="background:#fffbeb;">${dsM8 !== '0' ? dsM8 : '-'}</td>
-                    <td class="text-right" style="background:#fef3c7;">${dsM9 !== '0' ? dsM9 : '-'}</td>
-                    <td class="text-right" style="background:#fffbeb;">${dsM10 !== '0' ? dsM10 : '-'}</td>
-                    <td class="text-right" style="background:#fef3c7;">${dsM11 !== '0' ? dsM11 : '-'}</td>
-                    <td class="text-center bg-slate-100 font-bold">${row.lat || '-'}</td>
-                    <td class="text-center bg-slate-100 font-bold">${row.lng || '-'}</td>
-                </tr>
-            `);
+            htmlRows.push(
+                '<tr id="row-' + escapeHTML(row.ma_kh) + '" class="' + trClass + '" title="' + trTitle + '" onmouseenter="highlightMarker(\'' + row.ma_kh + '\')" onmouseleave="resetHighlightMarker(\'' + row.ma_kh + '\')">' +
+                    '<td style="text-align:center;">' +
+                        '<input type="number" class="stt-input" value="' + displaySTT + '" onchange="updateOrder(\'' + row.ma_kh + '\', \'' + row.thu + '\', this.value)">' +
+                    '</td>' +
+                    '<td class="text-center"><button class="btn-remove" onclick="removeCustomer(\'' + row.ma_kh + '\')">×</button></td>' +
+                    '<td style="font-weight:600; color:#1e40af;">' + escapeHTML(row.ma_kh) + '</td>' +
+                    '<td style="white-space: normal;">' + escapeHTML(row.ten_kh) + '</td>' +
+                    daysHtml +
+                    freq1Html +
+                    freq2Html +
+                    freq3Html +
+                    freq4Html +
+                    salesCellsHtml +
+                    '<td class="text-center bg-slate-100 font-bold">' + (row.lat || '-') + '</td>' +
+                    '<td class="text-center bg-slate-100 font-bold">' + (row.lng || '-') + '</td>' +
+                '</tr>'
+            );
         });
 
         tbody.innerHTML = htmlRows.join('');
     }
 
     /* =========================================
-7. AI INTEGRATION & EXPORT
+       7. AI INTEGRATION & EXPORT
        ========================================= */
     async function optimizeRouteWithAI() {
         let dataToOptimize = AppState.workingData.filter(r => AppState.selectedDays.includes(r.thu));
@@ -1073,7 +1282,7 @@
         try {
             const baseUrl = document.getElementById('sel-api-line').value;
             const payload = dataToOptimize.filter(r => !r.isCoordError).map(r => ({ id: r.ma_kh, lat: r.lat, lng: r.lng, currentDay: r.thu, currentFreq: r.freq }));
-            const response = await fetch(`${baseUrl}/api/optimizeRoute`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ locations: payload, availableDays: AppState.selectedDays }) });
+            const response = await fetch(baseUrl + '/api/optimizeRoute', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ locations: payload, availableDays: AppState.selectedDays }) });
             if (!response.ok) throw new Error("Lỗi Server AI");
             
             const aiResults = (await response.json()).optimized_data;
@@ -1096,7 +1305,7 @@
                 }
             });
             
-            showToast(`✨ Đã áp dụng đề xuất AI cho ${payload.length} khách!`);
+            showToast("✨ Đã áp dụng đề xuất AI cho " + payload.length + " khách!");
             AppState.isFirstMapRender = true; processDataAndRender();
         } catch (error) { showToast(error.message, 'error'); } 
         finally { document.getElementById('ai-loading-overlay').classList.add('hidden'); }
@@ -1105,6 +1314,8 @@
     window.exportDetailToExcel = function() {
         let activeData = AppState.workingData.filter(r => AppState.selectedDays.includes(r.thu));
         if (activeData.length === 0) return showToast("Không có dữ liệu!", 'warning');
+
+        const months = AppState.salesMonths.length === 3 ? AppState.salesMonths : ['T-2', 'T-1', 'T'];
 
         let cMap = new Map();
         activeData.forEach(row => {
@@ -1123,14 +1334,15 @@
             "Từ ngày tham gia\n(dd/mm/yyyy)", "Đến ngày tham gia\n(dd/mm/yyyy)", 
             "LỘ TRÌNH", "", "", "", "", "", "", 
             "TẦN SUẤT", "", "", "",
-            "Vĩ độ (Lat)", "Kinh độ (Lng)", "Khu vực", "Doanh số M8", "Doanh số M9", "Doanh số M10", "Doanh số M11"
+            "Vĩ độ (Lat)", "Kinh độ (Lng)", "Khu vực",
+            "Doanh số " + months[0], "Doanh số " + months[1], "Doanh số " + months[2]
         ];
         
         let headerRow2 = [
             "", "", "", "", "", "", "", "", "", "", "", 
             "T2", "T3", "T4", "T5", "T6", "T7", "CN", 
             "W1", "W2", "W3", "W4",
-            "", "", "", "", "", "", ""
+            "", "", "", "", "", ""
         ];
         
         excelRows.push(headerRow1);
@@ -1145,7 +1357,7 @@
         let sttCounter = 1;
         exportList.forEach((cust) => {
             let ma_kh = cust.ma_kh;
-            let row = new Array(29).fill(""); 
+            let row = new Array(28).fill(""); 
             let originalRow = AppState.rawExcelData.find(r => r && String(r[5]).trim() === String(ma_kh).trim());
 
             if (originalRow) {
@@ -1183,10 +1395,9 @@
             row[21] = ['F4', 'F2-2'].includes(cust.freq) ? "x" : "";
 
             let dsKH = AppState.salesData[ma_kh] || {};
-            row[25] = dsKH['M8'] || 0;
-            row[26] = dsKH['M9'] || 0;
-            row[27] = dsKH['M10'] || 0;
-            row[28] = dsKH['M11'] || 0;
+            row[25] = dsKH[months[0]] || 0;
+            row[26] = dsKH[months[1]] || 0;
+            row[27] = dsKH[months[2]] || 0;
 
             excelRows.push(row);
         });
@@ -1212,8 +1423,7 @@
             { s: { r: 0, c: 24 }, e: { r: 1, c: 24 } }, 
             { s: { r: 0, c: 25 }, e: { r: 1, c: 25 } }, 
             { s: { r: 0, c: 26 }, e: { r: 1, c: 26 } }, 
-            { s: { r: 0, c: 27 }, e: { r: 1, c: 27 } },
-            { s: { r: 0, c: 28 }, e: { r: 1, c: 28 } }
+            { s: { r: 0, c: 27 }, e: { r: 1, c: 27 } }
         ];
 
         const headerStyle = {
@@ -1235,7 +1445,7 @@
         };
 
         for (let R = 0; R < excelRows.length; R++) {
-            for (let C = 0; C <= 28; C++) {
+            for (let C = 0; C <= 27; C++) {
                 let cellRef = XLSX.utils.encode_cell({ r: R, c: C });
                 if (!ws[cellRef]) ws[cellRef] = { t: 's', v: '' }; 
                 
@@ -1246,7 +1456,7 @@
                         font: { ...headerStyle.font, color: { rgb: isRedText ? "FF0000" : "000000" } } 
                     };
                 } else {
-                    let isCenter = (C === 0 || C >= 11 && C <= 21);
+                    let isCenter = (C === 0 || (C >= 11 && C <= 21));
                     ws[cellRef].s = {
                         ...dataStyle,
                         alignment: isCenter ? { horizontal: "center", vertical: "center" } : undefined
@@ -1261,14 +1471,14 @@
             { wch: 5 }, { wch: 5 }, { wch: 5 }, { wch: 5 }, { wch: 5 }, { wch: 5 }, { wch: 5 }, 
             { wch: 5 }, { wch: 5 }, { wch: 5 }, { wch: 5 },
             { wch: 14 }, { wch: 14 }, 
-            { wch: 15 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 } 
+            { wch: 15 }, { wch: 12 }, { wch: 12 }, { wch: 12 }
         ];
 
         let wb = XLSX.utils.book_new(); 
         XLSX.utils.book_append_sheet(wb, ws, "MasterRoute");
         XLSX.writeFile(wb, "BAN_CHINH_SUA_TUYEN_" + AppState.selectedEmployees.join('_') + ".xlsx"); 
         showToast("Tải Excel thành công", 'success');
-    }
+    };
 
     async function checkServerStatus() {
         const b = document.getElementById('server-status-badge'); b.innerHTML = "⏳ Ping..."; b.className = "cursor-pointer text-yellow-700 bg-yellow-100 border border-yellow-300 px-1 rounded text-xs";
