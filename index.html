@@ -460,7 +460,7 @@
     }
 
     async function loadSalesData() {
-        renderStatus('statusSales', '⌛ Đang quét bucket data...', '#ea580c');
+        renderStatus('statusSales', '⌛ Đang quét doanh số...', '#ea580c');
         AppState.salesData = {};
         try {
             const { data: { session } } = await supabaseClient.auth.getSession();
@@ -546,13 +546,13 @@
             for (let i = 0; i < picked.length; i++) {
                 const item = picked[i];
                 const mInfo = AppState.salesMonths[i];
-                renderStatus('statusSales', '⌛ Đang đọc ' + mInfo.label + '...', '#ea580c');
+                renderStatus('statusSales', '⌛ Đang đọc doanh số mới nhất ' + '...', '#ea580c');
                 const text = await item.entry.async('string');
                 parseSalesFromJsText(text, mInfo.key);
             }
 
             const labels = AppState.salesMonths.map(m => m.label).join(', ');
-            renderStatus('statusSales', '✅ ' + usedZips.join(' + ') + ' (' + labels + ')', '#16a34a');
+            renderStatus('statusSales', '✅ Đã tải doanh số thành công!', '#16a34a');
         } catch (err) {
             console.error(err);
             renderStatus('statusSales', '❌ Lỗi tải doanh số', '#dc2626');
