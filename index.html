@@ -4,110 +4,114 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quy Hoạch Lộ Trình Di Chuyển - Master Optimized</title>
-    
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-
     <style>
-        /* CSS VARIABLES & SUPER ELLIPSE COMPACT MODE */
-        :root { 
-            --primary: #3b82f6; --primary-hover: #2563eb; --danger: #ef4444; 
-            --warning: #f59e0b; --success: #10b981; --bg-gray: #f1f5f9; 
+        :root {
+            --primary: #3b82f6; --primary-hover: #2563eb; --danger: #ef4444;
+            --warning: #f59e0b; --success: #10b981; --bg-gray: #f1f5f9;
             --text-main: #334155; --text-muted: #64748b;
-            --radius-sm: 8px;
-            --radius-md: 12px;
+            --radius-sm: 8px; --radius-md: 12px;
         }
-        body, html { margin: 0; padding: 0; height: 100%; font-family: 'Segoe UI', Tahoma, sans-serif; background-color: var(--bg-gray); font-size: 13px; color: var(--text-main); }
-        
-        .flex { display: flex; } .flex-col { display: flex; flex-direction: column; } .items-center { align-items: center; } .justify-between { justify-content: space-between; } .items-stretch { align-items: stretch; }
-        .justify-center { justify-content: center; } .text-center { text-align: center; } .text-right { text-align: right; }
-        .gap-2 { gap: 8px; } .gap-3 { gap: 12px; } .mt-2 { margin-top: 8px; } .mt-3 { margin-top: 12px; } .mb-2 { margin-bottom: 8px; } .mb-1 { margin-bottom: 4px; } .mb-3 { margin-bottom: 12px; }
-        .font-bold { font-weight: bold; } .hidden { display: none !important; }
-        .flex-1 { flex: 1; } .w-full { width: 100%; } .w-auto { width: auto; } .whitespace-nowrap { white-space: nowrap; }
-        .py-1 { padding-top: 6px; padding-bottom: 6px; } 
-        
+        * { box-sizing: border-box; }
+        body, html { margin: 0; padding: 0; height: 100%; font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg-gray); font-size: 13px; color: var(--text-main); }
+        .flex { display: flex; } .flex-col { display: flex; flex-direction: column; } .flex-wrap { flex-wrap: wrap; }
+        .items-center { align-items: center; } .items-stretch { align-items: stretch; } .items-baseline { align-items: baseline; }
+        .justify-between { justify-content: space-between; } .justify-center { justify-content: center; } .content-start { align-content: flex-start; }
+        .text-center { text-align: center; } .text-right { text-align: right; }
+        .gap-1 { gap: 4px; } .gap-2 { gap: 8px; } .gap-3 { gap: 12px; }
+        .m-0 { margin: 0; } .mt-1 { margin-top: 4px; } .mt-2 { margin-top: 8px; } .mt-3 { margin-top: 12px; }
+        .mb-1 { margin-bottom: 4px; } .mb-2 { margin-bottom: 8px; } .mb-3 { margin-bottom: 12px; }
+        .p-2 { padding: 8px; } .px-1 { padding-left: 4px; padding-right: 4px; } .py-1 { padding-top: 6px; padding-bottom: 6px; } .pb-2 { padding-bottom: 8px; } .pt-1 { padding-top: 4px; }
+        .font-bold { font-weight: bold; } .font-normal { font-weight: normal; } .font-medium { font-weight: 500; }
+        .text-xs { font-size: 11.5px; } .text-sm { font-size: 12.5px; } .text-base { font-size: 15px; }
+        .text-muted { color: var(--text-muted); } .text-red-600 { color: #dc2626; } .text-blue-600 { color: #2563eb; } .text-blue-800 { color: #1e40af; } .text-emerald-600 { color: #059669; } .text-slate-900 { color: #0f172a; }
+        .bg-white { background: #fff; } .bg-blue-50 { background: #eff6ff; } .bg-blue-100 { background: #dbeafe; } .bg-slate-100 { background: #f1f5f9; } .bg-slate-500 { background: #64748b; }
+        .border { border: 1px solid #cbd5e1; } .border-slate-300 { border-color: #cbd5e1; } .border-blue-200 { border-color: #bfdbfe; } .border-blue-500 { border-color: #3b82f6; }
+        .border-t { border-top: 1px solid #e2e8f0; } .border-b-2 { border-bottom: 2px solid #f1f5f9; }
+        .rounded { border-radius: 4px; } .cursor-pointer { cursor: pointer; }
+        .hidden { display: none !important; } .flex-1 { flex: 1; } .w-full { width: 100%; } .w-auto { width: auto; } .whitespace-nowrap { white-space: nowrap; } .whitespace-normal { white-space: normal; }
+
         #app-container { display: flex; height: 100vh; width: 100%; position: relative; }
         #left-panel { width: 35%; height: 100%; border-right: 2px solid #cbd5e1; background: #fff; display: flex; flex-direction: column; }
-        #right-panel { width: 65%; height: 100%; padding: 12px 16px; overflow-y: auto; background-color: #ffffff; position: relative; }
-        
+        #right-panel { width: 65%; height: 100%; padding: 12px 16px; overflow-y: auto; background: #fff; position: relative; }
+
         #upload-section { padding: 10px; background: #e2e8f0; border-bottom: 2px solid #cbd5e1; }
         .upload-warning { color: #1e40af; font-weight: bold; font-size: 14px; text-transform: uppercase; background: #dbeafe; border: 1px solid #bfdbfe; text-align: center; padding: 8px; border-radius: var(--radius-sm); margin-bottom: 8px; }
-        
-        .btn { padding: 8px 12px; color: white; border: none; border-radius: var(--radius-sm); font-weight: bold; font-size: 12px; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-        .btn-primary { background-color: var(--primary); } .btn-primary:hover { background-color: var(--primary-hover); }
-        .btn-warning { background-color: var(--warning); color: #fff; } .btn-warning:hover { background-color: #d97706; }
-        .btn-purple { background-color: #8b5cf6; } .btn-purple:hover { background-color: #7c3aed; }
-        .btn-success { background-color: var(--success); } .btn-success:hover { background-color: #059669; }
-        .btn-danger { background-color: var(--danger); } .btn-danger:hover { background-color: #dc2626; }
-        .btn:disabled { background-color: #94a3b8; cursor: not-allowed; opacity: 0.7; }
+
+        .btn { padding: 8px 12px; color: #fff; border: none; border-radius: var(--radius-sm); font-weight: bold; font-size: 12px; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+        .btn-primary { background: var(--primary); } .btn-primary:hover { background: var(--primary-hover); }
+        .btn-warning { background: var(--warning); } .btn-warning:hover { background: #d97706; }
+        .btn-purple { background: #8b5cf6; } .btn-purple:hover { background: #7c3aed; }
+        .btn-success { background: var(--success); } .btn-success:hover { background: #059669; }
+        .btn-danger { background: var(--danger); } .btn-danger:hover { background: #dc2626; }
+        .btn:disabled { background: #94a3b8; cursor: not-allowed; opacity: 0.7; }
 
         #map-container { flex-grow: 1; width: 100%; position: relative; display: flex; flex-direction: column; }
         #map { flex-grow: 1; background: #e2e8f0; z-index: 1; }
         .map-toolbar-wrapper { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 1000; display: none; align-items: center; gap: 8px; }
-        .map-toolbar { background: white; padding: 6px 12px; border-radius: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 10px; border: 2px solid var(--primary); }
-        .toggle-option { display: flex; align-items: center; gap: 4px; cursor: pointer; font-size: 13px; font-weight: bold; color: #1e293b;}
-        .icon-btn { background: white; border: 2px solid var(--primary); border-radius: 20px; width: 32px; height: 32px; cursor: pointer; display: flex; justify-content: center; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); font-size: 14px; }
+        .map-toolbar { background: #fff; padding: 6px 12px; border-radius: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 10px; border: 2px solid var(--primary); }
+        .toggle-option { display: flex; align-items: center; gap: 4px; cursor: pointer; font-size: 13px; font-weight: bold; color: #1e293b; }
+        .icon-btn { background: #fff; border: 2px solid var(--primary); border-radius: 20px; width: 32px; height: 32px; cursor: pointer; display: flex; justify-content: center; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); font-size: 14px; }
         .icon-btn:hover { background: #eff6ff; }
 
         .filter-section { background: #f8fafc; padding: 12px; border-radius: var(--radius-md); border: 1px solid #e2e8f0; margin-bottom: 12px; }
-        .form-control { padding: 6px; border: 1px solid #cbd5e1; border-radius: var(--radius-sm); font-size: 12px; width: 100%; background: #fff; font-weight: 500; box-sizing: border-box; }
-        .form-control option { text-align: center; } 
-        
+        .form-control { padding: 6px; border: 1px solid #cbd5e1; border-radius: var(--radius-sm); font-size: 12px; width: 100%; background: #fff; font-weight: 500; }
+        .form-control option { text-align: center; }
+
         .nv-checkbox-container { border: 1px solid #cbd5e1; border-radius: var(--radius-sm); background: #fff; padding: 6px; max-height: 80px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
         .nv-checkbox-item { display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; user-select: none; }
         .nv-checkbox-item input { cursor: pointer; }
-        
+
         .day-chips-wrapper { border: 1px solid #cbd5e1; border-radius: var(--radius-sm); background: #fff; padding: 8px; }
         .day-chip { height: fit-content; padding: 4px 10px; background: #fff; border: 1px solid #cbd5e1; border-radius: var(--radius-sm); font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; user-select: none; }
-        .day-chip:hover { background: #e2e8f0; } .day-chip.active { background: var(--primary); color: white; border-color: var(--primary); }
+        .day-chip:hover { background: #e2e8f0; } .day-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 
         .warning-section-box { background: #fef2f2; border: 1px solid #fca5a5; padding: 12px; margin-bottom: 15px; border-radius: var(--radius-md); }
-        .warning-title { color: #dc2626; font-size: 14px; font-weight: bold; margin: 0 0 8px 0; display: flex; align-items: center; gap: 6px;}
-        .warning-tag { background: #fee2e2; color: #ef4444; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; border: 1px solid #fca5a5; display: inline-block; margin-bottom: 2px; margin-right: 2px;}
+        .warning-title { color: #dc2626; font-size: 14px; font-weight: bold; margin: 0 0 8px 0; display: flex; align-items: center; gap: 6px; }
+        .warning-tag { background: #fee2e2; color: #ef4444; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; border: 1px solid #fca5a5; display: inline-block; margin-bottom: 2px; margin-right: 2px; }
 
         .table-container { overflow-x: auto; max-width: 100%; border: 1px solid #e2e8f0; border-radius: var(--radius-md); max-height: calc(100vh - 180px); }
         table { width: 100%; border-collapse: collapse; min-width: 900px; font-size: 12px; }
         th, td { padding: 6px 8px; text-align: left; border: 1px solid #e2e8f0; white-space: nowrap; }
-        th.sticky-header { background-color: #1e40af !important; color: white !important; font-weight: bold; text-align: center; vertical-align: middle; position: sticky; top: 0; z-index: 2; }
-        th.danger-th { background-color: #dc2626 !important; color: white !important; }
-        .ds-col { background-color: #fef3c7 !important; color: #065f46 !important; font-weight: bold; }
-        .coord-col { background-color: #f1f5f9 !important; color: #334155 !important; font-weight: bold; }
-        .hover-row:hover td { background-color: #bfdbfe !important; }
-        .edit-cell { cursor: pointer; user-select: none; text-align: center; } .edit-cell:hover { background-color: #93c5fd !important; }
-        .stt-input { width: 40px; text-align: center; font-weight: bold; padding: 4px 2px; border: 1px solid #cbd5e1; border-radius: var(--radius-sm); font-size: 12px; }
-        .btn-remove { background-color: var(--danger); color: white; border: none; border-radius: 50%; width: 20px; height: 20px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-        .btn-remove:hover { background-color: #b91c1c; transform: scale(1.1); }
-        tfoot { background-color: #e2e8f0; font-weight: bold; font-size: 12px; }
-        
-        .route-marker { font-weight: bold; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 1.5px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.4); font-size: 11px; box-sizing: border-box; border-radius: 8px; }
+        th.sticky-header { background: #1e40af !important; color: #fff !important; font-weight: bold; text-align: center; vertical-align: middle; position: sticky; top: 0; z-index: 2; }
+        th.danger-th { background: #dc2626 !important; color: #fff !important; }
+        .ds-col { background: #fef3c7 !important; color: #065f46 !important; font-weight: bold; }
+        .coord-col { background: #f1f5f9 !important; color: #334155 !important; font-weight: bold; }
+        .hover-row:hover td { background: #bfdbfe !important; }
+        .edit-cell { cursor: pointer; user-select: none; text-align: center; } .edit-cell:hover { background: #93c5fd !important; }
+        .stt-input { width: 42px; text-align: center; font-weight: bold; padding: 4px 2px; border: 1px solid #cbd5e1; border-radius: var(--radius-sm); font-size: 12px; }
+        .btn-remove { background: var(--danger); color: #fff; border: none; border-radius: 50%; width: 20px; height: 20px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+        .btn-remove:hover { background: #b91c1c; transform: scale(1.1); }
+        tfoot { background: #e2e8f0; font-weight: bold; font-size: 12px; }
+
+        .route-marker { font-weight: bold; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 1.5px solid #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.4); font-size: 11px; border-radius: 8px; }
         .marker-circle { border-radius: 50%; } .marker-square { border-radius: 6px; }
-        
         #legend-container { border-radius: var(--radius-md); }
         .legend-box { width: 12px; height: 12px; display: inline-block; border-radius: 3px; border: 1px solid #94a3b8; }
         .legend-circle { border-radius: 50%; }
 
         #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 10000; display: flex; flex-direction: column; gap: 10px; }
-        .toast { background: #334155; color: white; padding: 12px 20px; border-radius: var(--radius-md); box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px; opacity: 0; transform: translateY(20px); transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55); }
+        .toast { background: #334155; color: #fff; padding: 12px 20px; border-radius: var(--radius-md); box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px; opacity: 0; transform: translateY(20px); transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55); }
         .toast.show { opacity: 1; transform: translateY(0); }
         .toast.success { border-left: 4px solid var(--success); } .toast.error { border-left: 4px solid var(--danger); } .toast.warning { border-left: 4px solid var(--warning); }
 
-        /* Highlight dòng trùng tọa độ & lỗi tọa độ */
-        .dup-coord-row td { background-color: #fef08a !important; }
-        .dup-coord-row:hover td { background-color: #fde047 !important; }
-        .coord-error-row td { background-color: #fee2e2 !important; color: #991b1b !important; }
-        .coord-error-row:hover td { background-color: #fecaca !important; }
+        .dup-coord-row td { background: #fef08a !important; }
+        .dup-coord-row:hover td { background: #fde047 !important; }
+        .coord-error-row td { background: #fee2e2 !important; color: #991b1b !important; }
+        .coord-error-row:hover td { background: #fecaca !important; }
     </style>
 </head>
 <body>
 
-<div id="ai-loading-overlay" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255, 255, 255, 0.9); z-index: 9999; flex-direction: column; align-items: center; justify-content: center;">
-    <div style="background: white; padding: 25px; border-radius: var(--radius-md); box-shadow: 0 10px 25px rgba(0,0,0,0.1); text-align: center; max-width: 400px; width: 90%;">
-        <h2 class="mt-0" style="color: #1e40af; font-size: 16px;">Đang thiết lập phương án AI...</h2>
-        <div style="width: 100%; height: 6px; background: #e2e8f0; border-radius: 3px; overflow: hidden; margin-top: 15px;">
-            <div id="ai-progress-fill" style="width: 0%; height: 100%; background: var(--primary); transition: width 0.3s ease;"></div>
+<div id="ai-loading-overlay" class="hidden" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(255,255,255,0.9);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+    <div style="background:#fff;padding:25px;border-radius:var(--radius-md);box-shadow:0 10px 25px rgba(0,0,0,0.1);text-align:center;max-width:400px;width:90%;">
+        <h2 style="margin-top:0;color:#1e40af;font-size:16px;">Đang thiết lập phương án AI...</h2>
+        <div style="width:100%;height:6px;background:#e2e8f0;border-radius:3px;overflow:hidden;margin-top:15px;">
+            <div id="ai-progress-fill" style="width:0%;height:100%;background:var(--primary);transition:width 0.3s ease;"></div>
         </div>
     </div>
 </div>
@@ -120,21 +124,20 @@
             <div class="upload-warning">BẢN ĐỒ QUY HOẠCH TUYẾN MASTER</div>
             <div class="flex gap-2 mb-2 w-full">
                 <button id="btnLoadData" class="btn btn-primary flex-1" onclick="loadDataFromSupabase()">📥 Tải dữ liệu hệ thống</button>
-                <input type="file" id="localFileInput" accept=".zip, .json, .xlsx, .xls" class="hidden" onchange="handleLocalFileUpload(event)" multiple>
+                <input type="file" id="localFileInput" accept=".zip,.json,.xlsx,.xls" class="hidden" onchange="handleLocalFileUpload(event)" multiple>
                 <button class="btn btn-purple flex-1" onclick="document.getElementById('localFileInput').click()">📁 Upload file máy tính</button>
             </div>
             <div class="flex justify-between font-bold text-sm mb-2"><span>1. Tuyến:</span><span id="statusRoute" class="font-normal">(Chưa tải)</span></div>
             <div class="flex justify-between font-bold text-sm mb-2"><span>2. Doanh số:</span><span id="statusSales" class="font-normal">(Chưa tải)</span></div>
-            
             <div id="legend-container" class="hidden mt-2 p-2 bg-white border border-slate-300 text-xs"></div>
         </div>
-        
+
         <div id="map-container">
             <div id="map-toolbar-wrapper" class="map-toolbar-wrapper">
                 <div id="route-toggle-toolbar" class="map-toolbar">
                     <label class="toggle-option"><input type="radio" name="routeType" value="original" checked onchange="handleRouteToggle()"><span>📍 Gốc</span></label>
                     <label class="toggle-option"><input type="radio" name="routeType" value="optimized" onchange="handleRouteToggle()"><span style="color:#f59e0b;">✨ Tuyến Mới</span></label>
-                    <div style="width: 1px; height: 12px; background: #cbd5e1;"></div>
+                    <div style="width:1px;height:12px;background:#cbd5e1;"></div>
                     <label class="toggle-option"><input type="checkbox" id="chk-draw-lines" onchange="processDataAndRender()"><span style="color:var(--success);">🔗 Nối tuyến</span></label>
                 </div>
                 <button class="icon-btn" onclick="toggleRouteToolbarVisibility()" title="Ẩn/Hiện Menu" aria-label="Ẩn hiện">⚙️</button>
@@ -147,7 +150,7 @@
     <div id="right-panel">
         <div class="filter-section flex-col gap-2">
             <div class="flex gap-3 w-full items-stretch">
-                <div class="flex-col justify-between gap-2" style="flex: 1;">
+                <div class="flex-col justify-between gap-2" style="flex:1;">
                     <div class="flex-col">
                         <label class="mb-1 font-bold text-xs text-center">Khu vực</label>
                         <select id="sel-area" class="form-control text-center" disabled><option value="">-- Chọn Khu vực --</option></select>
@@ -157,8 +160,8 @@
                         <select id="sel-npp" class="form-control text-center" disabled><option value="">-- Chọn NPP --</option></select>
                     </div>
                 </div>
-                
-                <div class="flex-col" style="flex: 1.5;">
+
+                <div class="flex-col" style="flex:1.5;">
                     <label class="mb-1 font-bold text-xs text-center">Chọn tối đa 2 nhân viên</label>
                     <div id="nv-checkbox-list" class="nv-checkbox-container">
                         <span class="text-muted text-xs text-center">-- Chưa có dữ liệu --</span>
@@ -167,15 +170,15 @@
                         ⚠️ Đã chọn tối đa 2 NV! Vui lòng bỏ chọn 1 NV cũ trước.
                     </div>
                 </div>
-                
-                <div class="flex-col" style="flex: 2;">
+
+                <div class="flex-col" style="flex:2;">
                     <label class="mb-1 font-bold text-xs text-center">Thứ (Day)</label>
-                    <div id="day-chips-container" class="day-chips-wrapper flex flex-wrap gap-2 justify-center content-start" style="height: 100%;">
+                    <div id="day-chips-container" class="day-chips-wrapper flex flex-wrap gap-2 justify-center content-start" style="height:100%;">
                         <span class="text-muted text-xs">-- Chọn Thứ --</span>
                     </div>
                 </div>
             </div>
-            
+
             <div class="flex gap-3 w-full items-center mt-3">
                 <div class="flex items-center gap-2">
                     <label class="font-bold text-xs whitespace-nowrap">Kênh AI <span id="server-status-badge" class="cursor-pointer text-blue-600 bg-blue-100 border border-blue-200 px-1 rounded" onclick="checkServerStatus()">🔄 Ping</span></label>
@@ -186,19 +189,19 @@
                 </div>
                 <div class="flex gap-2 m-0 flex-1">
                     <button id="btn-ai-optimize" class="btn btn-warning flex-1 py-1" onclick="optimizeRouteWithAI()" disabled>✨ AI Gợi Ý</button>
-                    <button id="btn-undo" class="btn btn-danger flex-1 py-1" onclick="undo()" disabled style="background-color: #64748b;">↩ Hoàn Tác</button>
+                    <button id="btn-undo" class="btn btn-danger flex-1 py-1" onclick="undo()" disabled style="background:#64748b;">↩ Hoàn Tác</button>
                 </div>
             </div>
         </div>
 
         <div id="warning-section" class="warning-section-box hidden">
             <h3 class="warning-title">🚨 CẢNH BÁO LỖI DỮ LIỆU</h3>
-            <div style="margin-top:0; margin-bottom: 12px; font-size:12px; color:#475569; line-height: 1.5;">
+            <div style="margin-top:0;margin-bottom:12px;font-size:12px;color:#475569;line-height:1.5;">
                 <strong>Lưu ý:</strong><br>
-- Khách bị <strong>lỗi tọa độ</strong> sẽ tạm ẩn khỏi bản đồ.<br>
-- Danh sách dưới đây tổng hợp các khách bị <strong>Lỗi Chủ nhật</strong>, <strong>Lỗi Tần suất/Trùng ngày</strong> hoặc <strong>Trùng tọa độ</strong>.
+                - Khách bị <strong>lỗi tọa độ</strong> sẽ tạm ẩn khỏi bản đồ.<br>
+                - Danh sách dưới đây tổng hợp các khách bị <strong>Lỗi Chủ nhật</strong>, <strong>Lỗi Tần suất/Trùng ngày</strong> hoặc <strong>Trùng tọa độ</strong>.
             </div>
-            <div class="table-container" style="margin-bottom: 0; max-height: 200px;">
+            <div class="table-container" style="margin-bottom:0;max-height:200px;">
                 <table id="warning-table">
                     <thead>
                         <tr>
@@ -222,7 +225,7 @@
                 </table>
             </div>
 
-            <div class="flex justify-between items-center border-b-2 border-slate-100 pb-2 mb-2">
+            <div class="flex justify-between items-center border-b-2 pb-2 mb-2">
                 <div class="flex items-baseline gap-3">
                     <h2 class="m-0 text-base font-bold text-slate-900">Chi tiết tuyến</h2>
                     <span class="text-xs text-emerald-600 font-medium">(Mọi thay đổi sẽ không lưu vào DMS. Hãy xuất excel và gửi mail xin duyệt.)</span>
@@ -241,78 +244,120 @@
 
 <script>
     /* =========================================
-       1. STATE MANAGEMENT (CORE ARCHITECTURE)
+       1. STATE & CONSTANTS
        ========================================= */
-    const AppState = {
-        rawExcelData: [], 
-        sourceData: [],    
-        warningData: [],
-        workingData: [],   
-        historyStack: [],  
-        salesData: {},
-        salesMonths: ['T-2', 'T-1', 'T'],
-        selectedEmployees: [], selectedDays: [],
-        isOptimizedView: false, isFirstMapRender: true, isToolbarExpanded: true
-    };
-
     const CONSTANTS = {
-        SUPABASE_URL: 'https://mrqldgycwovpbmzdeuyz.supabase.co', 
-        SUPABASE_ANON_KEY: 'sb_publishable_itZfZBVw7bxE184tGh7x8A_0_r-QB5p', 
+        SUPABASE_URL: 'https://mrqldgycwovpbmzdeuyz.supabase.co',
+        SUPABASE_ANON_KEY: 'sb_publishable_itZfZBVw7bxE184tGh7x8A_0_r-QB5p',
         BUCKET: 'mappingdata',
         SALES_BUCKET: 'data',
-        FILE_ROUTE: 'tuyen.zip', 
+        FILE_ROUTE: 'tuyen.zip',
         HUB_URL: 'https://nguyen842-ai.github.io/Tong-hop-bao-cao/',
-        DAYS_TEXT: ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'], 
+        DAYS_TEXT: ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'],
         DAY_COLS: [11, 12, 13, 14, 15, 16, 17]
     };
 
-    const palettes_single = { 'Thứ 2':{base:'#22c55e',light:'#bbf7d0',txt:'#000'}, 'Thứ 3':{base:'#ef4444',light:'#fecaca',txt:'#fff'}, 'Thứ 4':{base:'#a855f7',light:'#e9d5ff',txt:'#fff'}, 'Thứ 5':{base:'#eab308',light:'#fef08a',txt:'#000'}, 'Thứ 6':{base:'#000000',light:'#cbd5e1',txt:'#fff'}, 'Thứ 7':{base:'#3b82f6',light:'#bfdbfe',txt:'#fff'}, 'Chủ nhật':{base:'#f97316',light:'#fed7aa',txt:'#fff'} };
-    const palettes_emp1 = { 'Thứ 2':{base:'#0d2b47',light:'#3d5b77',txt:'#fff'}, 'Thứ 3':{base:'#1155cc',light:'#76a5af',txt:'#fff'}, 'Thứ 4':{base:'#9fc5e8',light:'#cfe2f3',txt:'#000'}, 'Thứ 5':{base:'#8e7cc3',light:'#d9d2e9',txt:'#000'}, 'Thứ 6':{base:'#d9d2e9',light:'#f4f0f9',txt:'#000'}, 'Thứ 7':{base:'#ead1dc',light:'#f8eef2',txt:'#000'}, 'Chủ nhật':{base:'#2b2b2b',light:'#777777',txt:'#fff'} };
-    const palettes_emp2 = { 'Thứ 2':{base:'#5b0f00',light:'#8b3f30',txt:'#fff'}, 'Thứ 3':{base:'#cc4125',light:'#e6b8af',txt:'#fff'}, 'Thứ 4':{base:'#ea9999',light:'#f4cccc',txt:'#000'}, 'Thứ 5':{base:'#f4cccc',light:'#fce5cd',txt:'#000'}, 'Thứ 6':{base:'#f9cb9c',light:'#fef0d9',txt:'#000'}, 'Thứ 7':{base:'#ffe599',light:'#fff2cc',txt:'#000'}, 'Chủ nhật':{base:'#b45f06',light:'#f6b26b',txt:'#fff'} };
+    const AppState = {
+        rawExcelData: [],
+        sourceData: [],
+        warningData: [],
+        workingData: [],
+        historyStack: [],
+        salesData: {},
+        salesMonths: [
+            { key: 'M1', label: 'T-2' },
+            { key: 'M2', label: 'T-1' },
+            { key: 'M3', label: 'T' }
+        ],
+        selectedEmployees: [],
+        selectedDays: [],
+        isOptimizedView: false,
+        isFirstMapRender: true,
+        isToolbarExpanded: true
+    };
+
+    const palettes_single = {
+        'Thứ 2': { base: '#22c55e', light: '#bbf7d0', txt: '#000' },
+        'Thứ 3': { base: '#ef4444', light: '#fecaca', txt: '#fff' },
+        'Thứ 4': { base: '#a855f7', light: '#e9d5ff', txt: '#fff' },
+        'Thứ 5': { base: '#eab308', light: '#fef08a', txt: '#000' },
+        'Thứ 6': { base: '#000000', light: '#cbd5e1', txt: '#fff' },
+        'Thứ 7': { base: '#3b82f6', light: '#bfdbfe', txt: '#fff' },
+        'Chủ nhật': { base: '#f97316', light: '#fed7aa', txt: '#fff' }
+    };
+    const palettes_emp1 = {
+        'Thứ 2': { base: '#0d2b47', light: '#3d5b77', txt: '#fff' },
+        'Thứ 3': { base: '#1155cc', light: '#76a5af', txt: '#fff' },
+        'Thứ 4': { base: '#9fc5e8', light: '#cfe2f3', txt: '#000' },
+        'Thứ 5': { base: '#8e7cc3', light: '#d9d2e9', txt: '#000' },
+        'Thứ 6': { base: '#d9d2e9', light: '#f4f0f9', txt: '#000' },
+        'Thứ 7': { base: '#ead1dc', light: '#f8eef2', txt: '#000' },
+        'Chủ nhật': { base: '#2b2b2b', light: '#777777', txt: '#fff' }
+    };
+    const palettes_emp2 = {
+        'Thứ 2': { base: '#5b0f00', light: '#8b3f30', txt: '#fff' },
+        'Thứ 3': { base: '#cc4125', light: '#e6b8af', txt: '#fff' },
+        'Thứ 4': { base: '#ea9999', light: '#f4cccc', txt: '#000' },
+        'Thứ 5': { base: '#f4cccc', light: '#fce5cd', txt: '#000' },
+        'Thứ 6': { base: '#f9cb9c', light: '#fef0d9', txt: '#000' },
+        'Thứ 7': { base: '#ffe599', light: '#fff2cc', txt: '#000' },
+        'Chủ nhật': { base: '#b45f06', light: '#f6b26b', txt: '#fff' }
+    };
 
     /* =========================================
-       2. UTILS (SECURITY & UI)
+       2. MAP, SUPABASE & UTILITIES
        ========================================= */
     const supabaseClient = window.supabase.createClient(CONSTANTS.SUPABASE_URL, CONSTANTS.SUPABASE_ANON_KEY);
     const map = L.map('map').setView([10.8231, 106.6297], 10);
     L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_2tyt_1_afa9eaf789f617b22b57e86b').addTo(map);
-    let routeLayer = L.layerGroup().addTo(map); let lineLayer = L.layerGroup().addTo(map); window.currentMarkers = {};
+    let routeLayer = L.layerGroup().addTo(map);
+    let lineLayer = L.layerGroup().addTo(map);
+    window.currentMarkers = {};
 
-    function escapeHTML(str) { return !str ? '' : String(str).replace(/[&<>'"]/g, tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)); }
-    function formatNum(num) { return new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(num || 0); }
-    
+    function escapeHTML(str) {
+        return !str ? '' : String(str).replace(/[&<>'"]/g, t => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[t] || t));
+    }
+    function formatNum(num) {
+        return new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(num || 0);
+    }
     function getHaversine14(lat1, lon1, lat2, lon2) {
         if (isNaN(lat1) || isNaN(lon1) || isNaN(lat2) || isNaN(lon2)) return 0;
-        const dLat = (lat2 - lat1) * (Math.PI / 180); 
+        const dLat = (lat2 - lat1) * (Math.PI / 180);
         const dLon = (lon2 - lon1) * (Math.PI / 180);
-        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + 
-                  Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) * 
-                  Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        return (6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))) * 1.4; 
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return (6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))) * 1.4;
     }
-    
-    function showToast(message, type = 'success') {
-        const c = document.getElementById('toast-container'); const t = document.createElement('div'); t.className = "toast " + type;
-        t.innerHTML = "<span>" + (type === 'success'?'✅':type === 'error'?'❌':'⚠️') + "</span><span>" + escapeHTML(message) + "</span>";
-        c.appendChild(t); setTimeout(() => t.classList.add('show'), 10);
-        setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 3000);
+    function showToast(message, type) {
+        type = type || 'success';
+        const c = document.getElementById('toast-container');
+        const t = document.createElement('div');
+        t.className = 'toast ' + type;
+        const icon = type === 'success' ? '✅' : type === 'error' ? '❌' : '⚠️';
+        t.innerHTML = '<span>' + icon + '</span><span>' + escapeHTML(message) + '</span>';
+        c.appendChild(t);
+        setTimeout(() => t.classList.add('show'), 10);
+        setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 3200);
     }
-    function renderStatus(id, text, color) { document.getElementById(id).innerHTML = '<span style="color:' + color + ';font-weight:bold;">' + text + '</span>'; }
+    function renderStatus(id, text, color) {
+        document.getElementById(id).innerHTML = '<span style="color:' + color + ';font-weight:bold;">' + escapeHTML(text) + '</span>';
+    }
 
     window.highlightMarker = function(ma_kh) {
-        for(let id in window.currentMarkers) {
-            if (id.startsWith(ma_kh + "_")) window.currentMarkers[id].openPopup();
+        for (let id in window.currentMarkers) {
+            if (id.startsWith(ma_kh + '_')) window.currentMarkers[id].openPopup();
         }
     };
     window.resetHighlightMarker = function(ma_kh) {
-        for(let id in window.currentMarkers) {
-            if (id.startsWith(ma_kh + "_")) window.currentMarkers[id].closePopup();
+        for (let id in window.currentMarkers) {
+            if (id.startsWith(ma_kh + '_')) window.currentMarkers[id].closePopup();
         }
     };
 
     function saveHistory() {
         AppState.historyStack.push(structuredClone(AppState.workingData));
-        if (AppState.historyStack.length > 20) AppState.historyStack.shift(); 
+        if (AppState.historyStack.length > 20) AppState.historyStack.shift();
         updateUndoButton();
     }
     window.undo = function() {
@@ -320,20 +365,24 @@
         AppState.workingData = AppState.historyStack.pop();
         updateUndoButton();
         processDataAndRender();
-        showToast("Đã hoàn tác thao tác vừa rồi", "warning");
+        showToast('Đã hoàn tác thao tác vừa rồi', 'warning');
     };
     function updateUndoButton() {
         const btn = document.getElementById('btn-undo');
-        if (AppState.historyStack.length > 0) { btn.disabled = false; btn.style.backgroundColor = '#ef4444'; } 
-        else { btn.disabled = true; btn.style.backgroundColor = '#64748b'; }
+        if (AppState.historyStack.length > 0) {
+            btn.disabled = false;
+            btn.style.background = '#ef4444';
+        } else {
+            btn.disabled = true;
+            btn.style.background = '#64748b';
+        }
     }
-
     function executeMutation(action) {
         if (!AppState.isOptimizedView) {
             AppState.isOptimizedView = true;
             document.querySelector('input[name="routeType"][value="optimized"]').checked = true;
             document.getElementById('map-toolbar-wrapper').style.display = 'flex';
-            showToast("Chuyển sang chế độ Tuyến Mới", 'warning');
+            showToast('Chuyển sang chế độ Tuyến Mới', 'warning');
         }
         saveHistory();
         action();
@@ -341,168 +390,72 @@
     }
 
     /* =========================================
-       3. DATA LOADING (JSZIP + AUTO 3M SALES)
+       3. DATA LOADING: AUTO 3M SALES & TUYEN.ZIP
        ========================================= */
-    function parseMonthNumber(val) {
-        if (val === undefined || val === null) return null;
-        const s = String(val).trim();
-        if (!s) return null;
-        let m = s.match(/^(?:m|t|thang|tháng|month)?\s*0?(\d{1,2})(?:[\/\-_]\d{2,4})?$/i);
-        if (m) {
-            const n = parseInt(m[1], 10);
-            if (n >= 1 && n <= 12) return n;
-        }
-        m = s.match(/\d{4}[\/\-_]0?(\d{1,2})/);
-        if (m) {
-            const n = parseInt(m[1], 10);
-            if (n >= 1 && n <= 12) return n;
-        }
-        m = s.match(/(?:^|[^0-9])(?:m|t)0?(\d{1,2})(?:[^0-9]|$)/i);
-        if (m) {
-            const n = parseInt(m[1], 10);
-            if (n >= 1 && n <= 12) return n;
-        }
-        return null;
-    }
+    function parseSalesFromJsText(text, monthKey) {
+        if (!text) return;
+        let arr = null;
 
-    function extractMonthFromFileName(fileName) {
-        const base = fileName.split('/').pop().replace(/\.(json|js)$/i, '');
-        let m = base.match(/(?:m|t|thang|month)[_\-\s]*0?(\d{1,2})(?:[^0-9]|$)/i);
-        if (m) {
-            const n = parseInt(m[1], 10);
-            if (n >= 1 && n <= 12) return n;
-        }
-        m = base.match(/\d{4}[_\-\s]+0?(\d{1,2})(?:[^0-9]|$)/);
-        if (m) {
-            const n = parseInt(m[1], 10);
-            if (n >= 1 && n <= 12) return n;
-        }
-        m = base.match(/^0?(\d{1,2})$/);
-        if (m) {
-            const n = parseInt(m[1], 10);
-            if (n >= 1 && n <= 12) return n;
-        }
-        return null;
-    }
-
-    function parseSalesNumber(val) {
-        if (typeof val === 'number') return isFinite(val) ? val : 0;
-        if (val === undefined || val === null) return 0;
-        const clean = String(val).replace(/,/g, '').replace(/\s/g, '');
-        const num = parseFloat(clean);
-        return isNaN(num) ? 0 : num;
-    }
-
-    function extractCustCode(row) {
-        const keys = ['cusCode', 'Mã KH', 'ma_kh', 'Customer ID', 'Ma_KH', 'Mã Khách Hàng', 'customer_code'];
-        for (let k of keys) {
-            if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
-                return String(row[k]).trim();
-            }
-        }
-        return '';
-    }
-
-    function extractSalesAmount(row) {
-        const keys = ['sales', 'Doanh số', 'doanh_so', 'Sales', 'DS', 'Thực Đạt', 'revenue', 'amount', 'value'];
-        for (let k of keys) {
-            if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
-                return parseSalesNumber(row[k]);
-            }
-        }
-        return null;
-    }
-
-    function addMonthRecord(monthBucketMap, year, month, custId, amount) {
-        if (!custId || !month || month < 1 || month > 12) return;
-        const ymKey = year * 100 + month;
-        if (!monthBucketMap.has(ymKey)) {
-            monthBucketMap.set(ymKey, { year: year, month: month, data: new Map() });
-        }
-        const mMap = monthBucketMap.get(ymKey).data;
-        mMap.set(custId, (mMap.get(custId) || 0) + (amount || 0));
-    }
-
-    function parseJsonOrJsContent(text) {
+        // 1. Thử JSON thuần trước nếu file bắt đầu bằng [ hoặc {
         const trimmed = text.trim();
-        if (!trimmed) return null;
-        try {
-            return JSON.parse(trimmed);
-        } catch (e) {
-            // Fallback for .js files like "const dbSalesM10 = [...];"
+        if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
             try {
-                const match = trimmed.match(/=\s*(\[[\s\S]*\]|\{[\s\S]*\})\s*;?\s*$/);
-                if (match) return JSON.parse(match[1]);
-                const safeText = trimmed.replace(/export\s+/g, '');
-                const varMatch = safeText.match(/(?:const|let|var)\s+([a-zA-Z0-9_$]+)\s*=/);
-                if (varMatch) {
-                    return new Function(safeText + '; return ' + varMatch[1] + ';')();
-                }
-            } catch (err) {}
+                const parsed = JSON.parse(trimmed);
+                if (Array.isArray(parsed)) arr = parsed;
+            } catch (e) {}
         }
-        return null;
-    }
 
-    async function extractMonthsFromSalesZip(arrayBuffer, year, monthBucketMap) {
-        const zip = await JSZip.loadAsync(arrayBuffer);
-        const entries = Object.values(zip.files).filter(f =>
-            !f.dir &&
-            !f.name.startsWith('__MACOSX/') &&
-            /\.(json|js)$/i.test(f.name)
-        );
-
-        for (let entry of entries) {
-            const text = await entry.async('string');
-            const parsed = parseJsonOrJsContent(text);
-            if (!parsed) continue;
-
-            const fileMonth = extractMonthFromFileName(entry.name);
-
-            if (Array.isArray(parsed)) {
-                parsed.forEach(row => {
-                    if (!row || typeof row !== 'object') return;
-                    const custId = extractCustCode(row);
-                    if (!custId) return;
-
-                    // Case A: Row has direct M1..M12 or T1..T12 columns
-                    let hasDirectMonthCols = false;
-                    Object.keys(row).forEach(k => {
-                        const km = k.trim().match(/^(?:M|T)0?(\d{1,2})$/i);
-                        if (km) {
-                            const mNum = parseInt(km[1], 10);
-                            if (mNum >= 1 && mNum <= 12) {
-                                hasDirectMonthCols = true;
-                                addMonthRecord(monthBucketMap, year, mNum, custId, parseSalesNumber(row[k]));
-                            }
+        // 2. Cắt trực tiếp mảng dbSales (bỏ qua dbMaster ở đầu file để nhẹ RAM & cực nhanh)
+        if (!arr) {
+            const declMatch = /(?:const|let|var)\s+dbSales\w*\s*=\s*\[/i.exec(text);
+            if (declMatch) {
+                const startIdx = declMatch.index + declMatch[0].length - 1;
+                const endIdx = text.lastIndexOf(']');
+                if (endIdx > startIdx) {
+                    const salesSlice = text.slice(startIdx, endIdx + 1);
+                    try {
+                        const res = new Function('return ' + salesSlice)();
+                        if (Array.isArray(res)) arr = res;
+                    } catch (e) {
+                        const semiIdx = text.indexOf('];', startIdx);
+                        if (semiIdx > startIdx) {
+                            try {
+                                const res2 = new Function('return ' + text.slice(startIdx, semiIdx + 1))();
+                                if (Array.isArray(res2)) arr = res2;
+                            } catch (e2) {}
                         }
-                    });
-                    if (hasDirectMonthCols) return;
-
-                    // Case B: Row has a month column or uses filename's month
-                    const rowMonthRaw = row.month ?? row.thang ?? row['Tháng'] ?? row.M ?? row.ky ?? row.period ?? row.date;
-                    const mNum = parseMonthNumber(rowMonthRaw) || fileMonth;
-                    const amt = extractSalesAmount(row);
-                    if (mNum && amt !== null) {
-                        addMonthRecord(monthBucketMap, year, mNum, custId, amt);
                     }
-                });
-            } else if (typeof parsed === 'object') {
-                // Case C: Object keyed by month e.g. { "M10": [...], "M11": [...] } or { "10": [...] }
-                Object.keys(parsed).forEach(k => {
-                    const mNum = parseMonthNumber(k);
-                    const arr = parsed[k];
-                    if (mNum && Array.isArray(arr)) {
-                        arr.forEach(row => {
-                            if (!row || typeof row !== 'object') return;
-                            const custId = extractCustCode(row);
-                            const amt = extractSalesAmount(row);
-                            if (custId && amt !== null) {
-                                addMonthRecord(monthBucketMap, year, mNum, custId, amt);
-                            }
-                        });
-                    }
-                });
+                }
             }
+        }
+
+        // 3. Nếu parse mảng thành công -> cộng dồn doanh số theo cusCode
+        if (Array.isArray(arr) && arr.length > 0) {
+            for (let i = 0; i < arr.length; i++) {
+                const row = arr[i];
+                if (!row || typeof row !== 'object') continue;
+                const rawCode = row.cusCode ?? row['Mã KH'] ?? row.ma_kh ?? row['Customer ID'] ?? row.Ma_KH ?? row['Mã Khách Hàng'];
+                const rawDs = row.sales ?? row['Doanh số'] ?? row.doanh_so ?? row.Sales ?? row.DS ?? row['Thực Đạt'];
+                if (rawCode !== undefined && rawCode !== null && rawDs !== undefined && rawDs !== null) {
+                    const id = String(rawCode).trim();
+                    if (!id) continue;
+                    const amt = typeof rawDs === 'number' ? rawDs : (parseFloat(String(rawDs).replace(/,/g, '').replace(/\s/g, '')) || 0);
+                    if (!AppState.salesData[id]) AppState.salesData[id] = {};
+                    AppState.salesData[id][monthKey] = (AppState.salesData[id][monthKey] || 0) + amt;
+                }
+            }
+            return;
+        }
+
+        // 4. Fallback regex quét từng object nếu new Function bị lỗi
+        const fallbackReg = /\{[^{}]*?(?:"?(?:cusCode|Mã KH|ma_kh|Customer ID|Ma_KH|Mã Khách Hàng)"?\s*:\s*"?([^",}]+)"?)[^{}]*?(?:"?(?:sales|Doanh số|doanh_so|Sales|DS|Thực Đạt)"?\s*:\s*"?([-\d.,]+)"?)[^{}]*?\}/gi;
+        let m;
+        while ((m = fallbackReg.exec(text)) !== null) {
+            const id = String(m[1]).trim();
+            const amt = parseFloat(String(m[2]).replace(/,/g, '')) || 0;
+            if (!id) continue;
+            if (!AppState.salesData[id]) AppState.salesData[id] = {};
+            AppState.salesData[id][monthKey] = (AppState.salesData[id][monthKey] || 0) + amt;
         }
     }
 
@@ -511,178 +464,185 @@
         AppState.salesData = {};
         try {
             const { data: { session } } = await supabaseClient.auth.getSession();
-            if (!session) { 
-                console.error("Chưa đăng nhập, không thể lấy file doanh số.");
-                renderStatus('statusSales', '❌ Lỗi Auth', '#dc2626'); 
-                return; 
+            if (!session) {
+                renderStatus('statusSales', '❌ Lỗi Auth', '#dc2626');
+                return;
             }
 
+            let zipCandidates = [];
             const { data: files, error: listErr } = await supabaseClient.storage
                 .from(CONSTANTS.SALES_BUCKET)
                 .list('', { limit: 100 });
 
-            if (listErr || !files) {
-                throw new Error("Không thể quét bucket " + CONSTANTS.SALES_BUCKET);
+            if (!listErr && files && files.length > 0) {
+                zipCandidates = files
+                    .map(f => {
+                        const m = f.name.match(/^data(\d{4})\.zip$/i);
+                        return m ? { name: f.name, year: parseInt(m[1], 10) } : null;
+                    })
+                    .filter(Boolean)
+                    .sort((a, b) => b.year - a.year);
             }
 
-            // Lọc file kết thúc bằng 4 chữ số năm + .zip (vd data2026.zip, data2027.zip)
-            const zipFiles = files
-                .map(f => {
-                    const m = f.name.match(/(\d{4})\.zip$/i);
-                    return m ? { name: f.name, year: parseInt(m[1], 10) } : null;
-                })
-                .filter(Boolean)
-                .sort((a, b) => b.year - a.year);
-
-            if (zipFiles.length === 0) {
-                renderStatus('statusSales', '⚠️ Không có file dataYYYY.zip', '#d97706');
-                return;
+            // Fallback nếu list() bị chặn RLS hoặc trả về rỗng
+            if (zipCandidates.length === 0) {
+                const yearNow = new Date().getFullYear();
+                [yearNow + 1, yearNow, yearNow - 1].forEach(y => {
+                    zipCandidates.push({ name: 'data' + y + '.zip', year: y });
+                });
             }
 
-            const monthBucketMap = new Map();
+            const picked = []; // { year, month, entry, zipName }
             const usedZips = [];
 
-            // Giải nén file năm mới nhất; nếu chưa đủ 3 tháng thì giải nén thêm năm liền trước
-            for (let i = 0; i < zipFiles.length && i < 2; i++) {
-                const zf = zipFiles[i];
+            for (let i = 0; i < zipCandidates.length && picked.length < 3; i++) {
+                const cand = zipCandidates[i];
                 const { data: signed, error: signErr } = await supabaseClient.storage
                     .from(CONSTANTS.SALES_BUCKET)
-                    .createSignedUrl(zf.name, 60);
-
+                    .createSignedUrl(cand.name, 60);
                 if (signErr || !signed || !signed.signedUrl) continue;
 
                 const res = await fetch(signed.signedUrl);
                 if (!res.ok) continue;
 
-                await extractMonthsFromSalesZip(await res.arrayBuffer(), zf.year, monthBucketMap);
-                usedZips.push(zf.name);
+                const zip = await JSZip.loadAsync(await res.arrayBuffer());
+                const monthEntries = [];
+                Object.values(zip.files).forEach(entry => {
+                    if (entry.dir || entry.name.startsWith('__MACOSX/')) return;
+                    const m = entry.name.match(/dataM(\d+)\.(js|json)$/i);
+                    if (m) {
+                        const monthNum = parseInt(m[1], 10);
+                        if (monthNum >= 1 && monthNum <= 12) {
+                            monthEntries.push({ year: cand.year, month: monthNum, entry: entry, zipName: cand.name });
+                        }
+                    }
+                });
 
-                if (monthBucketMap.size >= 3) break;
+                monthEntries.sort((a, b) => b.month - a.month);
+                let tookAny = false;
+                for (let j = 0; j < monthEntries.length && picked.length < 3; j++) {
+                    picked.push(monthEntries[j]);
+                    tookAny = true;
+                }
+                if (tookAny) usedZips.push(cand.name);
             }
 
-            if (monthBucketMap.size === 0) {
-                renderStatus('statusSales', '⚠️ Không đọc được tháng doanh số', '#d97706');
+            if (picked.length === 0) {
+                renderStatus('statusSales', '⚠️ Không có dữ liệu tháng', '#d97706');
                 return;
             }
 
-            // Lấy 3 tháng mới nhất (year*100 + month giảm dần), sau đó đảo lại thành cũ -> mới
-            const top3 = Array.from(monthBucketMap.entries())
-                .sort((a, b) => b[0] - a[0])
-                .slice(0, 3)
-                .reverse()
-                .map(entry => entry[1]);
+            // Sắp xếp tăng dần theo thời gian: cũ -> mới
+            picked.sort((a, b) => (a.year * 100 + a.month) - (b.year * 100 + b.month));
+            const multiYear = new Set(picked.map(x => x.year)).size > 1;
 
-            const uniqueYears = new Set(top3.map(t => t.year));
-            const multiYear = uniqueYears.size > 1;
+            AppState.salesMonths = picked.map(x => ({
+                key: x.year + '_M' + x.month,
+                label: multiYear ? ('M' + x.month + '/' + String(x.year).slice(-2)) : ('M' + x.month),
+                year: x.year,
+                month: x.month
+            }));
 
-            const labels = top3.map(t =>
-                multiYear ? ('M' + t.month + '/' + String(t.year).slice(-2)) : ('M' + t.month)
-            );
-            AppState.salesMonths = labels;
+            for (let i = 0; i < picked.length; i++) {
+                const item = picked[i];
+                const mInfo = AppState.salesMonths[i];
+                renderStatus('statusSales', '⌛ Đang đọc ' + mInfo.label + '...', '#ea580c');
+                const text = await item.entry.async('string');
+                parseSalesFromJsText(text, mInfo.key);
+            }
 
-            // Cộng dồn vào AppState.salesData[ma_kh][label]
-            top3.forEach((item, idx) => {
-                const label = labels[idx];
-                item.data.forEach((amount, custId) => {
-                    if (!AppState.salesData[custId]) AppState.salesData[custId] = {};
-                    AppState.salesData[custId][label] = (AppState.salesData[custId][label] || 0) + amount;
-                });
-            });
-
-            renderStatus('statusSales', '✅ ' + usedZips.join(' + ') + ' (' + labels.join(', ') + ')', '#16a34a');
-        } catch (e) {
-            console.error(e);
+            const labels = AppState.salesMonths.map(m => m.label).join(', ');
+            renderStatus('statusSales', '✅ ' + usedZips.join(' + ') + ' (' + labels + ')', '#16a34a');
+        } catch (err) {
+            console.error(err);
             renderStatus('statusSales', '❌ Lỗi tải doanh số', '#dc2626');
         }
     }
 
-    async function parseRouteZipBuffer(arrayBuffer) {
+    async function extractRouteFromZipBuffer(arrayBuffer) {
         const zip = await JSZip.loadAsync(arrayBuffer);
-        const validFiles = Object.values(zip.files).filter(f => !f.dir && !f.name.startsWith('__MACOSX/'));
-        const jsonEntry = validFiles.find(f => /\.json$/i.test(f.name));
+        const files = Object.values(zip.files).filter(f => !f.dir && !f.name.startsWith('__MACOSX/'));
+        const jsonEntry = files.find(f => /\.json$/i.test(f.name));
         if (jsonEntry) {
             const text = await jsonEntry.async('string');
-            return JSON.parse(text);
+            const parsed = JSON.parse(text);
+            if (!Array.isArray(parsed)) throw new Error('File JSON không đúng định dạng mảng 2 chiều');
+            return parsed;
         }
-        const xlsxEntry = validFiles.find(f => /\.xlsx?$/i.test(f.name));
+        const xlsxEntry = files.find(f => /\.xlsx?$/i.test(f.name));
         if (xlsxEntry) {
             const buf = await xlsxEntry.async('arraybuffer');
             const wb = XLSX.read(buf, { type: 'array' });
             return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
         }
-        throw new Error("Không tìm thấy file .json hoặc .xlsx trong file nén .zip");
+        throw new Error('Không tìm thấy file .json hoặc .xlsx trong file .zip');
     }
 
     function processRawExcelData(jsonRouteList) {
-        let rawValid = []; 
-        let warnMap = new Map(); 
+        let rawValid = [];
+        let warnMap = new Map();
         let coordMap = new Map();
 
         jsonRouteList.forEach((row, idx) => {
-            if (idx === 0 || !row[0] || row[0] === 'STT') return;
-            
+            if (!row || idx === 0 || !row[0] || row[0] === 'STT') return;
+
             let sttRaw = row[0];
             let npp = String(row[2] || ''), nv = String(row[4] || '');
             let ma_kh = String(row[5] || '').trim();
-            let ten_kh = String(row[6] || ''), dia_chi = String(row[7] || 'N/A'), area = String(row[24] || "Khác");
+            let ten_kh = String(row[6] || ''), dia_chi = String(row[7] || 'N/A'), area = String(row[24] || 'Khác');
             let lat = parseFloat(row[22]), lng = parseFloat(row[23]);
             let isValidCoord = !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0;
-            
-            let w1 = (row[18]||'').toString().toLowerCase().trim()==='x', w2 = (row[19]||'').toString().toLowerCase().trim()==='x';
-            let w3 = (row[20]||'').toString().toLowerCase().trim()==='x', w4 = (row[21]||'').toString().toLowerCase().trim()==='x';
-            let freqType = (w1&&w2&&w3&&w4) ? "F4" : (w1&&!w2&&w3&&!w4) ? "F2-1" : (!w1&&w2&&!w3&&w4) ? "F2-2" : "Sai Tần suất. Chỉ chấp nhận F2-1, F2-2, F4.";
+
+            let w1 = String(row[18] || '').toLowerCase().trim() === 'x';
+            let w2 = String(row[19] || '').toLowerCase().trim() === 'x';
+            let w3 = String(row[20] || '').toLowerCase().trim() === 'x';
+            let w4 = String(row[21] || '').toLowerCase().trim() === 'x';
+            let freqType = (w1 && w2 && w3 && w4) ? 'F4'
+                : (w1 && !w2 && w3 && !w4) ? 'F2-1'
+                : (!w1 && w2 && !w3 && w4) ? 'F2-2'
+                : 'Sai Tần suất. Chỉ chấp nhận F2-1, F2-2, F4.';
 
             if (!warnMap.has(ma_kh)) {
                 warnMap.set(ma_kh, { area, npp, nv, ma_kh, ten_kh, errors: new Set() });
             }
             let itemWarn = warnMap.get(ma_kh);
 
-            if (!isValidCoord) itemWarn.errors.add("Không có tọa độ");
-            if (freqType.includes("Sai Tần suất")) itemWarn.errors.add("Sai Tần suất. Chỉ chấp nhận F2-1, F2-2, F4.");
+            if (!isValidCoord) itemWarn.errors.add('Không có tọa độ');
+            if (freqType.includes('Sai Tần suất')) itemWarn.errors.add('Sai Tần suất. Chỉ chấp nhận F2-1, F2-2, F4.');
 
             let daysCount = 0;
             CONSTANTS.DAY_COLS.forEach((col, i) => {
                 let dayName = CONSTANTS.DAYS_TEXT[i];
-                if ((row[col]||'').toString().toLowerCase().trim() === 'x') {
+                if (String(row[col] || '').toLowerCase().trim() === 'x') {
                     daysCount++;
-                    if (dayName === 'Chủ nhật') itemWarn.errors.add("Tuyến rơi vào Chủ nhật");
-
-                    rawValid.push({ 
-                        rawIndex: idx, sttRaw: sttRaw, area, npp, nv, ma_kh, ten_kh, dia_chi, 
-                        thu: dayName, lat: isValidCoord ? lat : '', lng: isValidCoord ? lng : '', 
-                        freq: freqType, _ai_order: 999, isCoordError: !isValidCoord 
+                    if (dayName === 'Chủ nhật') itemWarn.errors.add('Tuyến rơi vào Chủ nhật');
+                    rawValid.push({
+                        rawIndex: idx, sttRaw, area, npp, nv, ma_kh, ten_kh, dia_chi,
+                        thu: dayName, lat: isValidCoord ? lat : '', lng: isValidCoord ? lng : '',
+                        freq: freqType, _ai_order: 999, isCoordError: !isValidCoord
                     });
                 }
             });
 
-            if (daysCount >= 2) {
-                itemWarn.errors.add("Trùng " + daysCount + " ngày trong 1 tuần");
-            }
+            if (daysCount >= 2) itemWarn.errors.add('Trùng ' + daysCount + ' ngày trong 1 tuần');
 
             if (isValidCoord) {
-                let coordKey = lat.toFixed(5) + "_" + lng.toFixed(5);
-                if (!coordMap.has(coordKey)) {
-                    coordMap.set(coordKey, new Map());
-                }
-                coordMap.get(coordKey).set(ma_kh, { ten_kh: ten_kh, nv: nv });
+                let coordKey = lat.toFixed(5) + '_' + lng.toFixed(5);
+                if (!coordMap.has(coordKey)) coordMap.set(coordKey, new Map());
+                coordMap.get(coordKey).set(ma_kh, { ten_kh, nv });
             }
         });
 
-        coordMap.forEach((custMap) => {
-            if (custMap.size > 1) { 
-                let allCustList = Array.from(custMap.entries()); 
+        coordMap.forEach(custMap => {
+            if (custMap.size > 1) {
+                let allCustList = Array.from(custMap.entries());
                 custMap.forEach((info, ma_kh) => {
                     let otherCusts = allCustList
                         .filter(item => item[0] !== ma_kh)
-                        .map(item => {
-                            let otherMaKh = item[0];
-                            let otherNv = item[1].nv;
-                            return info.nv !== otherNv ? otherMaKh + " (NV: " + otherNv + ")" : otherMaKh;
-                        })
+                        .map(item => info.nv !== item[1].nv ? item[0] + ' (NV: ' + item[1].nv + ')' : item[0])
                         .join(', ');
-                    
                     if (warnMap.has(ma_kh)) {
-                        warnMap.get(ma_kh).errors.add("Trùng tọa độ với: " + otherCusts);
+                        warnMap.get(ma_kh).errors.add('Trùng tọa độ với: ' + otherCusts);
                         warnMap.get(ma_kh).isDuplicateCoord = true;
                     }
                 });
@@ -690,97 +650,114 @@
         });
 
         rawValid.forEach(r => {
-            if (warnMap.has(r.ma_kh) && warnMap.get(r.ma_kh).isDuplicateCoord) {
-                r.isDuplicateCoord = true;
-            }
+            if (warnMap.has(r.ma_kh) && warnMap.get(r.ma_kh).isDuplicateCoord) r.isDuplicateCoord = true;
         });
 
         let rawWarn = [];
         warnMap.forEach(v => {
-            if (v.errors.size > 0) {
-                rawWarn.push({ ...v, errors: Array.from(v.errors) });
-            }
+            if (v.errors.size > 0) rawWarn.push({ ...v, errors: Array.from(v.errors) });
         });
 
         AppState.sourceData = rawValid;
         AppState.warningData = rawWarn;
     }
-    
+
     async function handleLocalFileUpload(event) {
         const files = event.target.files;
         if (!files || files.length === 0) return;
-        if (files.length > 2) return showToast("Tối đa 2 file một lúc!", 'warning');
-        
+        if (files.length > 2) return showToast('Tối đa 2 file một lúc!', 'warning');
+
         renderStatus('statusRoute', '⌛ Đang đọc...', '#ea580c');
-        await loadSalesData(); 
+        await loadSalesData();
+
         let allJson = [];
         try {
             for (let i = 0; i < files.length; i++) {
                 const file = files[i];
-                const fName = file.name.toLowerCase();
+                const name = file.name.toLowerCase();
                 let json = [];
-                if (fName.endsWith('.zip')) {
-                    json = await parseRouteZipBuffer(await file.arrayBuffer());
-                } else if (fName.endsWith('.json')) {
+                if (name.endsWith('.zip')) {
+                    json = await extractRouteFromZipBuffer(await file.arrayBuffer());
+                } else if (name.endsWith('.json')) {
                     json = JSON.parse(await file.text());
                 } else {
-                    const ws = XLSX.read(await file.arrayBuffer(), { type: 'array' });
-                    json = XLSX.utils.sheet_to_json(ws.Sheets[ws.SheetNames[0]], { header: 1 });
+                    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+                    json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
                 }
                 if (i > 0 && json.length > 0) json.shift();
                 allJson = allJson.concat(json);
             }
-            AppState.rawExcelData = allJson; 
-            processRawExcelData(allJson); 
-            renderStatus('statusRoute', '✅ Đã tải file local', '#16a34a');
-            setupFilters(true);
+            AppState.rawExcelData = allJson;
+            processRawExcelData(allJson);
+            renderStatus('statusRoute', '✅ Đã tải file (' + files[0].name + ')', '#16a34a');
+            setupFilters();
         } catch (err) {
             console.error(err);
-            renderStatus('statusRoute', '❌ Lỗi đọc', '#dc2626');
-            showToast('Lỗi cấu trúc file (hỗ trợ .zip, .json, .xlsx)', 'error');
+            renderStatus('statusRoute', '❌ Lỗi đọc file', '#dc2626');
+            showToast('Lỗi cấu trúc file: ' + err.message, 'error');
         }
     }
 
     async function loadDataFromSupabase() {
         const btn = document.getElementById('btnLoadData');
-        btn.disabled = true; 
-        renderStatus('statusRoute', '⌛ Đang tải tuyen.zip...', '#ea580c'); 
-        
-        await loadSalesData();
+        btn.disabled = true;
+        renderStatus('statusRoute', '⌛ Đang tải tuyen.zip...', '#ea580c');
+
         try {
             const { data: { session } } = await supabaseClient.auth.getSession();
-            if (!session) { 
-                showToast("Phiên làm việc hết hạn. Đang chuyển về trang đăng nhập...", "error");
+            if (!session) {
+                showToast('Phiên làm việc hết hạn. Đang chuyển về trang đăng nhập...', 'error');
                 setTimeout(() => { window.location.href = CONSTANTS.HUB_URL; }, 1500);
-                return; 
+                return;
             }
 
-            let { data: signedUrls, error } = await supabaseClient.storage
+            const salesPromise = loadSalesData();
+
+            let json = null;
+            let loadedName = CONSTANTS.FILE_ROUTE;
+
+            const { data: signedZip, error: zipErr } = await supabaseClient.storage
                 .from(CONSTANTS.BUCKET)
-                .createSignedUrls([CONSTANTS.FILE_ROUTE], 60);
-            if (error || !signedUrls || signedUrls.length < 1 || signedUrls[0].error) {
-                throw new Error("Lỗi xác thực file " + CONSTANTS.FILE_ROUTE);
+                .createSignedUrl(CONSTANTS.FILE_ROUTE, 60);
+
+            if (!zipErr && signedZip && signedZip.signedUrl) {
+                const resZip = await fetch(signedZip.signedUrl);
+                if (resZip.ok) {
+                    json = await extractRouteFromZipBuffer(await resZip.arrayBuffer());
+                }
             }
 
-            let resRoute = await fetch(signedUrls[0].signedUrl);
-            if (!resRoute.ok) throw new Error("Lỗi tải file " + CONSTANTS.FILE_ROUTE);
+            // Fallback sang tuyen.xlsx nếu không có tuyen.zip
+            if (!json) {
+                loadedName = 'tuyen.xlsx';
+                const { data: signedXlsx, error: xlsxErr } = await supabaseClient.storage
+                    .from(CONSTANTS.BUCKET)
+                    .createSignedUrl('tuyen.xlsx', 60);
+                if (xlsxErr || !signedXlsx || !signedXlsx.signedUrl) {
+                    throw new Error('Không tìm thấy tuyen.zip hoặc tuyen.xlsx trong bucket.');
+                }
+                const resXlsx = await fetch(signedXlsx.signedUrl);
+                if (!resXlsx.ok) throw new Error('Lỗi tải tuyen.xlsx');
+                const wb = XLSX.read(await resXlsx.arrayBuffer(), { type: 'array' });
+                json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+            }
 
-            let json = await parseRouteZipBuffer(await resRoute.arrayBuffer());
-            AppState.rawExcelData = json; 
+            await salesPromise;
+            AppState.rawExcelData = json;
             processRawExcelData(json);
-            
-            renderStatus('statusRoute', '✅ Đã tải tuyen.zip', '#16a34a'); 
-            setupFilters(false);
-        } catch (err) { 
+            renderStatus('statusRoute', '✅ Đã tải ' + loadedName, '#16a34a');
+            setupFilters();
+        } catch (err) {
             console.error(err);
-            renderStatus('statusRoute', '❌ Lỗi DB', '#dc2626'); 
-            showToast('Lỗi tải tuyen.zip từ DB', 'error'); 
-        } 
-        finally { btn.disabled = false; }
+            renderStatus('statusRoute', '❌ Lỗi DB', '#dc2626');
+            showToast('Lỗi tải dữ liệu từ DB', 'error');
+        } finally {
+            btn.disabled = false;
+        }
     }
 
     /* =========================================
-       4. UI FILTERS & CHIPS (SẮP XẾP CHUẨN T2 -> CN)
+       4. UI FILTERS & CHIPS
        ========================================= */
     function renderNVCheckboxes(nvList) {
         const container = document.getElementById('nv-checkbox-list');
@@ -788,7 +765,7 @@
             container.innerHTML = '<span class="text-muted text-xs text-center">-- Chưa có dữ liệu --</span>';
             return;
         }
-        container.innerHTML = nvList.map(nv => 
+        container.innerHTML = nvList.map(nv =>
             '<label class="nv-checkbox-item">' +
                 '<input type="checkbox" value="' + escapeHTML(nv) + '" onchange="handleNVCheckboxChange(this)">' +
                 '<span>' + escapeHTML(nv) + '</span>' +
@@ -799,11 +776,11 @@
     window.handleNVCheckboxChange = function(checkboxEl) {
         const checkedBoxes = Array.from(document.querySelectorAll('#nv-checkbox-list input[type="checkbox"]:checked'));
         const warnEl = document.getElementById('nv-limit-warning');
-        
+
         if (checkedBoxes.length > 2) {
-            checkboxEl.checked = false; 
+            checkboxEl.checked = false;
             warnEl.classList.remove('hidden');
-            showToast("Chỉ chọn tối đa 2 nhân viên cùng lúc!", 'warning');
+            showToast('Chỉ chọn tối đa 2 nhân viên cùng lúc!', 'warning');
             return;
         } else {
             warnEl.classList.add('hidden');
@@ -811,7 +788,7 @@
 
         AppState.selectedEmployees = checkedBoxes.map(cb => cb.value);
         clearWorkspace(true);
-        
+
         if (AppState.selectedEmployees.length === 0) {
             document.getElementById('warning-section').classList.add('hidden');
             return;
@@ -820,320 +797,330 @@
         const selArea = document.getElementById('sel-area').value;
         const selNPP = document.getElementById('sel-npp').value;
 
-        let activeWarnings = AppState.warningData.filter(r => 
+        let activeWarnings = AppState.warningData.filter(r =>
             AppState.selectedEmployees.includes(r.nv) && r.area === selArea && r.npp === selNPP
         );
-        
+
         let tbody = document.getElementById('warning-body');
         if (activeWarnings.length > 0) {
-            tbody.innerHTML = activeWarnings.map(row => 
-                '<tr class="hover-row"><td class="font-bold text-red-600 text-center">' + escapeHTML(row.ma_kh) + '</td>' + 
-                '<td>' + escapeHTML(row.nv) + '</td>' + 
-                '<td class="whitespace-normal">' + escapeHTML(row.ten_kh) + '</td>' + 
-                '<td class="whitespace-normal">' + row.errors.map(err => '<span class="warning-tag">⚠️ ' + escapeHTML(err) + '</span>').join('') + '</td></tr>'
+            tbody.innerHTML = activeWarnings.map(row =>
+                '<tr class="hover-row">' +
+                    '<td class="font-bold text-red-600 text-center">' + escapeHTML(row.ma_kh) + '</td>' +
+                    '<td>' + escapeHTML(row.nv) + '</td>' +
+                    '<td class="whitespace-normal">' + escapeHTML(row.ten_kh) + '</td>' +
+                    '<td class="whitespace-normal">' + row.errors.map(err => '<span class="warning-tag">⚠️ ' + escapeHTML(err) + '</span>').join('') + '</td>' +
+                '</tr>'
             ).join('');
             document.getElementById('warning-section').classList.remove('hidden');
         } else {
             document.getElementById('warning-section').classList.add('hidden');
         }
 
-        AppState.workingData = structuredClone(AppState.sourceData.filter(r => 
+        AppState.workingData = structuredClone(AppState.sourceData.filter(r =>
             AppState.selectedEmployees.includes(r.nv) && r.area === selArea && r.npp === selNPP
         ));
-        
-        AppState.historyStack = []; updateUndoButton();
-        
+        AppState.historyStack = [];
+        updateUndoButton();
+
         let rawThus = [...new Set(AppState.workingData.map(r => r.thu))];
         let orderedThus = CONSTANTS.DAYS_TEXT.filter(d => rawThus.includes(d));
 
-        document.getElementById('day-chips-container').innerHTML = '<div class="day-chip active" id="chip-all" onclick="toggleAllDays()">Tất cả</div>' + 
+        document.getElementById('day-chips-container').innerHTML =
+            '<div class="day-chip active" id="chip-all" onclick="toggleAllDays()">Tất cả</div>' +
             orderedThus.map(thu => '<div class="day-chip chip-day active" data-day="' + thu + '" onclick="toggleDay(\'' + thu + '\')">' + thu + '</div>').join('');
-        
+
         updateLegendUI(AppState.selectedEmployees.length);
-        
         AppState.selectedDays = [...orderedThus];
         AppState.isFirstMapRender = true;
         document.getElementById('btn-ai-optimize').disabled = false;
-        
         processDataAndRender();
     };
 
-    function setupFilters(isLocal) {
-        const selArea = document.getElementById('sel-area'); 
+    function setupFilters() {
+        const selArea = document.getElementById('sel-area');
         const selNPP = document.getElementById('sel-npp');
-        
-        selArea.innerHTML = '<option value="">-- Chọn Khu vực --</option>' + [...new Set(AppState.sourceData.map(r => r.area))].sort().map(a => '<option value="' + escapeHTML(a) + '">' + escapeHTML(a) + '</option>').join('');
+        const areas = [...new Set(AppState.sourceData.map(r => r.area))].sort();
+        selArea.innerHTML = '<option value="">-- Chọn Khu vực --</option>' +
+            areas.map(a => '<option value="' + escapeHTML(a) + '">' + escapeHTML(a) + '</option>').join('');
         selArea.disabled = false;
-        
         selNPP.innerHTML = '<option value="">-- Chọn NPP --</option>';
         selNPP.disabled = true;
-        
         renderNVCheckboxes([]);
         clearWorkspace(true);
     }
 
-    document.getElementById('sel-area').addEventListener('change', (e) => {
-        clearWorkspace(true); 
-        if (!e.target.value) { 
-            document.getElementById('sel-npp').disabled = true; 
-            renderNVCheckboxes([]); 
-            return; 
+    document.getElementById('sel-area').addEventListener('change', e => {
+        clearWorkspace(true);
+        const selNPP = document.getElementById('sel-npp');
+        if (!e.target.value) {
+            selNPP.disabled = true;
+            renderNVCheckboxes([]);
+            return;
         }
-        document.getElementById('sel-npp').innerHTML = '<option value="">-- Chọn NPP --</option>' + [...new Set(AppState.sourceData.filter(r => r.area === e.target.value).map(r => r.npp))].sort().map(n => '<option value="' + escapeHTML(n) + '">' + escapeHTML(n) + '</option>').join('');
-        document.getElementById('sel-npp').disabled = false; 
+        const npps = [...new Set(AppState.sourceData.filter(r => r.area === e.target.value).map(r => r.npp))].sort();
+        selNPP.innerHTML = '<option value="">-- Chọn NPP --</option>' +
+            npps.map(n => '<option value="' + escapeHTML(n) + '">' + escapeHTML(n) + '</option>').join('');
+        selNPP.disabled = false;
         renderNVCheckboxes([]);
     });
 
-    document.getElementById('sel-npp').addEventListener('change', (e) => {
-        clearWorkspace(true); 
-        if (!e.target.value) { 
-            renderNVCheckboxes([]); 
-            return; 
+    document.getElementById('sel-npp').addEventListener('change', e => {
+        clearWorkspace(true);
+        if (!e.target.value) {
+            renderNVCheckboxes([]);
+            return;
         }
-        let nvs = [...new Set(AppState.sourceData.filter(r => r.area === document.getElementById('sel-area').value && r.npp === e.target.value).map(r => r.nv))].sort();
+        const selArea = document.getElementById('sel-area').value;
+        const nvs = [...new Set(AppState.sourceData.filter(r => r.area === selArea && r.npp === e.target.value).map(r => r.nv))].sort();
         renderNVCheckboxes(nvs);
     });
 
     function updateLegendUI(count) {
-        const container = document.getElementById('legend-container'); container.classList.remove('hidden');
+        const container = document.getElementById('legend-container');
+        container.classList.remove('hidden');
         if (count <= 1) {
-            container.innerHTML = '<div class="flex gap-2 flex-wrap items-center">' +
-                '<span class="flex items-center gap-1"><span class="legend-box legend-circle bg-slate-500"></span> F4 thuần</span>' +
-                '<span class="flex items-center gap-1"><span class="legend-box bg-slate-500"></span> F2 thuần</span>' +
-                '<span class="flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24"><path fill="#64748b" stroke="white" stroke-width="1.5" d="M12 2 L22 21 L2 21 Z"/></svg> Tuyến trộn (F4+F2)</span>' +
-                '<div style="width:1px;height:12px;background:#cbd5e1;margin:0 4px;"></div>' +
-                '<span class="flex items-center gap-1"><span class="legend-box" style="background:#22c55e;"></span> T2</span>' +
-                '<span class="flex items-center gap-1"><span class="legend-box" style="background:#ef4444;"></span> T3</span>' +
-                '<span class="flex items-center gap-1"><span class="legend-box" style="background:#a855f7;"></span> T4</span>' +
-                '<span class="flex items-center gap-1"><span class="legend-box" style="background:#eab308;"></span> T5</span>' +
-                '<span class="flex items-center gap-1"><span class="legend-box" style="background:#000000;"></span> T6</span>' +
-                '<span class="flex items-center gap-1"><span class="legend-box" style="background:#3b82f6;"></span> T7</span>' +
-                '<span class="flex items-center gap-1"><span class="legend-box" style="background:#f97316;"></span> CN</span>' +
-            '</div>';
+            container.innerHTML =
+                '<div class="flex gap-2 flex-wrap items-center">' +
+                    '<span class="flex items-center gap-1"><span class="legend-box legend-circle bg-slate-500"></span> F4 thuần</span>' +
+                    '<span class="flex items-center gap-1"><span class="legend-box bg-slate-500"></span> F2 thuần</span>' +
+                    '<span class="flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24"><path fill="#64748b" stroke="white" stroke-width="1.5" d="M12 2 L22 21 L2 21 Z"/></svg> Tuyến trộn (F4+F2)</span>' +
+                    '<div style="width:1px;height:12px;background:#cbd5e1;margin:0 4px;"></div>' +
+                    '<span class="flex items-center gap-1"><span class="legend-box" style="background:#22c55e;"></span> T2</span>' +
+                    '<span class="flex items-center gap-1"><span class="legend-box" style="background:#ef4444;"></span> T3</span>' +
+                    '<span class="flex items-center gap-1"><span class="legend-box" style="background:#a855f7;"></span> T4</span>' +
+                    '<span class="flex items-center gap-1"><span class="legend-box" style="background:#eab308;"></span> T5</span>' +
+                    '<span class="flex items-center gap-1"><span class="legend-box" style="background:#000000;"></span> T6</span>' +
+                    '<span class="flex items-center gap-1"><span class="legend-box" style="background:#3b82f6;"></span> T7</span>' +
+                    '<span class="flex items-center gap-1"><span class="legend-box" style="background:#f97316;"></span> CN</span>' +
+                '</div>';
         } else {
-            container.innerHTML = '<div class="flex gap-3 flex-wrap mb-1">' +
-                '<span class="flex items-center gap-1"><span class="legend-box legend-circle bg-slate-500"></span> F4 thuần</span>' +
-                '<span class="flex items-center gap-1"><span class="legend-box bg-slate-500"></span> F2 thuần</span>' +
-                '<span class="flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24"><path fill="#64748b" stroke="white" stroke-width="1.5" d="M12 2 L22 21 L2 21 Z"/></svg> Tuyến trộn (F4+F2)</span>' +
-            '</div>' +
-            '<div class="border-t border-slate-200 pt-1 flex-col gap-1">' +
-                '<div class="flex gap-2 items-center"><span style="width:35px;font-weight:600;">NV 1:</span><span class="legend-box" style="background:#0d2b47;" title="T2"></span><span class="legend-box" style="background:#1155cc;" title="T3"></span><span class="legend-box" style="background:#9fc5e8;" title="T4"></span><span class="legend-box" style="background:#8e7cc3;" title="T5"></span><span class="legend-box" style="background:#d9d2e9;" title="T6"></span><span class="legend-box" style="background:#ead1dc;" title="T7"></span></div>' +
-                '<div class="flex gap-2 items-center"><span style="width:35px;font-weight:600;">NV 2:</span><span class="legend-box" style="background:#5b0f00;" title="T2"></span><span class="legend-box" style="background:#cc4125;" title="T3"></span><span class="legend-box" style="background:#ea9999;" title="T4"></span><span class="legend-box" style="background:#f4cccc;" title="T5"></span><span class="legend-box" style="background:#f9cb9c;" title="T6"></span><span class="legend-box" style="background:#ffe599;" title="T7"></span></div>' +
-            '</div>';
+            container.innerHTML =
+                '<div class="flex gap-3 flex-wrap mb-1">' +
+                    '<span class="flex items-center gap-1"><span class="legend-box legend-circle bg-slate-500"></span> F4 thuần</span>' +
+                    '<span class="flex items-center gap-1"><span class="legend-box bg-slate-500"></span> F2 thuần</span>' +
+                    '<span class="flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24"><path fill="#64748b" stroke="white" stroke-width="1.5" d="M12 2 L22 21 L2 21 Z"/></svg> Tuyến trộn (F4+F2)</span>' +
+                '</div>' +
+                '<div class="border-t pt-1 flex-col gap-1">' +
+                    '<div class="flex gap-2 items-center"><span style="width:35px;font-weight:600;">NV 1:</span><span class="legend-box" style="background:#0d2b47;" title="T2"></span><span class="legend-box" style="background:#1155cc;" title="T3"></span><span class="legend-box" style="background:#9fc5e8;" title="T4"></span><span class="legend-box" style="background:#8e7cc3;" title="T5"></span><span class="legend-box" style="background:#d9d2e9;" title="T6"></span><span class="legend-box" style="background:#ead1dc;" title="T7"></span></div>' +
+                    '<div class="flex gap-2 items-center"><span style="width:35px;font-weight:600;">NV 2:</span><span class="legend-box" style="background:#5b0f00;" title="T2"></span><span class="legend-box" style="background:#cc4125;" title="T3"></span><span class="legend-box" style="background:#ea9999;" title="T4"></span><span class="legend-box" style="background:#f4cccc;" title="T5"></span><span class="legend-box" style="background:#f9cb9c;" title="T6"></span><span class="legend-box" style="background:#ffe599;" title="T7"></span></div>' +
+                '</div>';
         }
     }
 
-    function clearWorkspace(resetChips = false) {
+    function clearWorkspace(resetChips) {
         document.getElementById('dashboard-section').classList.add('hidden');
         document.getElementById('map-toolbar-wrapper').style.display = 'none';
-        if(resetChips) {
+        if (resetChips) {
             document.getElementById('day-chips-container').innerHTML = '<span class="text-muted text-xs">-- Chọn Thứ --</span>';
-            AppState.selectedDays = []; 
+            AppState.selectedDays = [];
         }
-        routeLayer.clearLayers(); lineLayer.clearLayers();
-        window.currentMarkers = {}; 
+        routeLayer.clearLayers();
+        lineLayer.clearLayers();
+        window.currentMarkers = {};
     }
 
-    window.toggleDay = function(day) { let idx = AppState.selectedDays.indexOf(day); if(idx > -1) AppState.selectedDays.splice(idx, 1); else AppState.selectedDays.push(day); updateDaySelection(); };
-    window.toggleAllDays = function() { let els = Array.from(document.querySelectorAll('.chip-day')); if(AppState.selectedDays.length === els.length) AppState.selectedDays = []; else AppState.selectedDays = els.map(e => e.getAttribute('data-day')); updateDaySelection(); };
-    
+    window.toggleDay = function(day) {
+        let idx = AppState.selectedDays.indexOf(day);
+        if (idx > -1) AppState.selectedDays.splice(idx, 1);
+        else AppState.selectedDays.push(day);
+        updateDaySelection();
+    };
+    window.toggleAllDays = function() {
+        let els = Array.from(document.querySelectorAll('.chip-day'));
+        if (AppState.selectedDays.length === els.length) AppState.selectedDays = [];
+        else AppState.selectedDays = els.map(e => e.getAttribute('data-day'));
+        updateDaySelection();
+    };
     function updateDaySelection() {
-        document.querySelectorAll('.chip-day').forEach(el => el.classList.toggle('active', AppState.selectedDays.includes(el.getAttribute('data-day'))));
-        
+        document.querySelectorAll('.chip-day').forEach(el =>
+            el.classList.toggle('active', AppState.selectedDays.includes(el.getAttribute('data-day')))
+        );
         let chipAll = document.getElementById('chip-all');
-        if(chipAll) {
+        if (chipAll) {
             let totalDays = document.querySelectorAll('.chip-day').length;
-            if(AppState.selectedDays.length === totalDays && totalDays > 0) chipAll.classList.add('active');
-            else chipAll.classList.remove('active');
+            chipAll.classList.toggle('active', AppState.selectedDays.length === totalDays && totalDays > 0);
         }
-        
         let active = AppState.selectedDays.length > 0;
         document.getElementById('btn-ai-optimize').disabled = !active;
-        if (active) processDataAndRender(); else clearWorkspace(false);
+        if (active) processDataAndRender();
+        else clearWorkspace(false);
     }
 
     /* =========================================
-       5. USER MUTATIONS (LIVE SYNC)
+       5. USER MUTATIONS
        ========================================= */
     window.handleRouteToggle = function() {
         AppState.isOptimizedView = document.querySelector('input[name="routeType"]:checked').value === 'optimized';
-        AppState.isFirstMapRender = true; processDataAndRender();
+        AppState.isFirstMapRender = true;
+        processDataAndRender();
     };
-
-    window.updateOrder = function(id, day, v) { 
-        executeMutation(() => { 
-            let t = AppState.workingData.find(r => r.ma_kh === id && r.thu === day); 
-            if(t) t._ai_order = parseInt(v) || 999; 
-        }); 
-    };
-
-    window.toggleRouteDay = function(id, day) { 
-        executeMutation(() => { 
-            let existingIndex = AppState.workingData.findIndex(r => r.ma_kh === id && r.thu === day);
-            if (existingIndex > -1) {
-                AppState.workingData.splice(existingIndex, 1);
-            } else {
-                let template = AppState.workingData.find(r => r.ma_kh === id) || AppState.sourceData.find(r => r.ma_kh === id);
-                if (template) {
-                    AppState.workingData.push({...template, thu: day, _ai_order: 999});
-                }
-            }
-        }); 
-    };
-
-    window.toggleFreq = function(id, w) { 
+    window.updateOrder = function(id, day, v) {
         executeMutation(() => {
-            let template = AppState.workingData.find(r => r.ma_kh === id); 
-            if(!template) return;
-
-            let w13 = ['F4', 'F2-1'].includes(template.freq), w24 = ['F4', 'F2-2'].includes(template.freq);
-            if(w === 'W1' || w === 'W3') w13 = !w13; else w24 = !w24;
-            if(!w13 && !w24) { if(w === 'W1' || w === 'W3') w24 = true; else w13 = true; }
-            let newFreq = (w13 && w24) ? 'F4' : (w13 ? 'F2-1' : 'F2-2');
-
-            AppState.workingData.forEach(r => {
-                if (r.ma_kh === id) r.freq = newFreq;
-            });
-        }); 
+            let t = AppState.workingData.find(r => r.ma_kh === id && r.thu === day);
+            if (t) t._ai_order = parseInt(v, 10) || 999;
+        });
     };
-
-    window.removeCustomer = function(id) { 
-        executeMutation(() => { 
-            AppState.workingData = AppState.workingData.filter(r => r.ma_kh !== id); 
-        }); 
+    window.toggleRouteDay = function(id, day) {
+        executeMutation(() => {
+            let idx = AppState.workingData.findIndex(r => r.ma_kh === id && r.thu === day);
+            if (idx > -1) {
+                AppState.workingData.splice(idx, 1);
+            } else {
+                let tpl = AppState.workingData.find(r => r.ma_kh === id) || AppState.sourceData.find(r => r.ma_kh === id);
+                if (tpl) AppState.workingData.push({ ...tpl, thu: day, _ai_order: 999 });
+            }
+        });
+    };
+    window.toggleFreq = function(id, w) {
+        executeMutation(() => {
+            let tpl = AppState.workingData.find(r => r.ma_kh === id);
+            if (!tpl) return;
+            let w13 = ['F4', 'F2-1'].includes(tpl.freq);
+            let w24 = ['F4', 'F2-2'].includes(tpl.freq);
+            if (w === 'W1' || w === 'W3') w13 = !w13;
+            else w24 = !w24;
+            if (!w13 && !w24) { if (w === 'W1' || w === 'W3') w24 = true; else w13 = true; }
+            let newFreq = (w13 && w24) ? 'F4' : (w13 ? 'F2-1' : 'F2-2');
+            AppState.workingData.forEach(r => { if (r.ma_kh === id) r.freq = newFreq; });
+        });
+    };
+    window.removeCustomer = function(id) {
+        executeMutation(() => {
+            AppState.workingData = AppState.workingData.filter(r => r.ma_kh !== id);
+        });
     };
 
     /* =========================================
-       6. RENDER LOGIC
+       6. RENDER MAP, COMPARISON & DETAIL TABLE
        ========================================= */
     function getRouteStatsForGroup(groupData) {
         let dist = 0;
         if (!groupData || groupData.length === 0) return { count: 0, dist: 0 };
         let validGroup = groupData.filter(r => !r.isCoordError);
-        let sorted = [...validGroup].sort((a,b) => a._ai_order - b._ai_order);
-        for(let i = 0; i < sorted.length - 1; i++) {
-            dist += getHaversine14(sorted[i].lat, sorted[i].lng, sorted[i+1].lat, sorted[i+1].lng);
+        let sorted = [...validGroup].sort((a, b) => a._ai_order - b._ai_order);
+        for (let i = 0; i < sorted.length - 1; i++) {
+            dist += getHaversine14(sorted[i].lat, sorted[i].lng, sorted[i + 1].lat, sorted[i + 1].lng);
         }
-        return { count: groupData.length, dist: dist };
+        return { count: groupData.length, dist };
     }
 
     function renderComparisonTable() {
-        const thead = document.getElementById('comp-head'); 
-        const tbody = document.getElementById('comp-body'); 
+        const thead = document.getElementById('comp-head');
+        const tbody = document.getElementById('comp-body');
         const tfoot = document.getElementById('comp-foot');
-        
-        thead.innerHTML = '<tr>' +
-            '<th class="sticky-header">Thứ</th>' +
-            '<th class="sticky-header">Nhóm Tuyến</th>' +
-            '<th class="sticky-header">Khách ( tuyến Gốc)</th>' +
-            '<th class="sticky-header">Khách (tuyến Mới)</th>' +
-            '<th class="sticky-header text-right">Km (tuyến Mới)</th>' +
-        '</tr>';
-        
-        let tOldCount=0, tNewCount=0, tNewDist=0;
-        let htmlRows = [];
 
+        thead.innerHTML =
+            '<tr>' +
+                '<th class="sticky-header">Thứ</th>' +
+                '<th class="sticky-header">Nhóm Tuyến</th>' +
+                '<th class="sticky-header">Khách (tuyến Gốc)</th>' +
+                '<th class="sticky-header">Khách (tuyến Mới)</th>' +
+                '<th class="sticky-header text-right">Km (tuyến Mới)</th>' +
+            '</tr>';
+
+        let tOldCount = 0, tNewCount = 0, tNewDist = 0;
+        let htmlRows = [];
         const selArea = document.getElementById('sel-area').value;
         const selNPP = document.getElementById('sel-npp').value;
 
         AppState.selectedDays.forEach(day => {
-            let origDayData = AppState.sourceData.filter(r => 
+            let origDay = AppState.sourceData.filter(r =>
                 r.thu === day && AppState.selectedEmployees.includes(r.nv) && r.area === selArea && r.npp === selNPP
             );
-            let optDayData = AppState.workingData.filter(r => r.thu === day);
+            let optDay = AppState.workingData.filter(r => r.thu === day);
 
-            let hasF21 = origDayData.some(r => r.freq === 'F2-1') || optDayData.some(r => r.freq === 'F2-1');
-            let hasF22 = origDayData.some(r => r.freq === 'F2-2') || optDayData.some(r => r.freq === 'F2-2');
+            let hasF21 = origDay.some(r => r.freq === 'F2-1') || optDay.some(r => r.freq === 'F2-1');
+            let hasF22 = origDay.some(r => r.freq === 'F2-2') || optDay.some(r => r.freq === 'F2-2');
 
             const groups = [];
             if (hasF21 || hasF22) {
-                groups.push({ label: "Tuần 1 & 3", orig: origDayData.filter(r => r.freq === 'F4' || r.freq === 'F2-1'), opt: optDayData.filter(r => r.freq === 'F4' || r.freq === 'F2-1') });
-                groups.push({ label: "Tuần 2 & 4", orig: origDayData.filter(r => r.freq === 'F4' || r.freq === 'F2-2'), opt: optDayData.filter(r => r.freq === 'F4' || r.freq === 'F2-2') });
+                groups.push({ label: 'Tuần 1 & 3', orig: origDay.filter(r => r.freq === 'F4' || r.freq === 'F2-1'), opt: optDay.filter(r => r.freq === 'F4' || r.freq === 'F2-1') });
+                groups.push({ label: 'Tuần 2 & 4', orig: origDay.filter(r => r.freq === 'F4' || r.freq === 'F2-2'), opt: optDay.filter(r => r.freq === 'F4' || r.freq === 'F2-2') });
             } else {
-                groups.push({ label: "Mỗi Tuần", orig: origDayData, opt: optDayData });
+                groups.push({ label: 'Mỗi Tuần', orig: origDay, opt: optDay });
             }
 
             groups.forEach(g => {
                 let oldStats = getRouteStatsForGroup(g.orig);
                 let newStats = AppState.isOptimizedView ? getRouteStatsForGroup(g.opt) : { count: 0, dist: 0 };
-                
                 if (oldStats.count === 0 && newStats.count === 0) return;
 
-                tOldCount += oldStats.count; 
-                if (AppState.isOptimizedView) tNewCount += newStats.count; 
-                if (AppState.isOptimizedView) tNewDist += newStats.dist;
-
+                tOldCount += oldStats.count;
+                if (AppState.isOptimizedView) { tNewCount += newStats.count; tNewDist += newStats.dist; }
                 let pBase = (palettes_single[day] || palettes_single['Thứ 2']).base;
 
-                htmlRows.push('<tr>' +
-                    '<td style="font-weight:bold; color:' + pBase + '; text-align: center;">' + day + '</td>' +
-                    '<td style="text-align:center; font-weight:bold; color:#0f766e; background:#f0fdfa;">' + g.label + '</td>' +
-                    '<td style="text-align:center;">' + oldStats.count + '</td>' +
-                    '<td style="text-align:center; font-weight:bold; color:#f59e0b;">' + (AppState.isOptimizedView ? newStats.count : '--') + '</td>' +
-                    '<td class="text-right" style="color:#f59e0b; font-weight:bold;">' + (AppState.isOptimizedView ? formatNum(newStats.dist) : '--') + '</td>' +
-                '</tr>');
+                htmlRows.push(
+                    '<tr>' +
+                        '<td style="font-weight:bold;color:' + pBase + ';text-align:center;">' + day + '</td>' +
+                        '<td style="text-align:center;font-weight:bold;color:#0f766e;background:#f0fdfa;">' + g.label + '</td>' +
+                        '<td style="text-align:center;">' + oldStats.count + '</td>' +
+                        '<td style="text-align:center;font-weight:bold;color:#f59e0b;">' + (AppState.isOptimizedView ? newStats.count : '--') + '</td>' +
+                        '<td class="text-right" style="color:#f59e0b;font-weight:bold;">' + (AppState.isOptimizedView ? formatNum(newStats.dist) : '--') + '</td>' +
+                    '</tr>'
+                );
             });
         });
-        
+
         tbody.innerHTML = htmlRows.join('');
-        
-        tfoot.innerHTML = '<tr>' +
-            '<td colspan="2" style="font-weight:bold; text-align:right;">TỔNG CÁC NHÓM</td>' +
-            '<td style="text-align:center; font-weight:bold;">' + tOldCount + '</td>' +
-            '<td style="text-align:center; font-weight:bold; color:#f59e0b;">' + (AppState.isOptimizedView ? tNewCount : '--') + '</td>' +
-            '<td class="text-right" style="color:#f59e0b; font-weight:bold;">' + (AppState.isOptimizedView ? formatNum(tNewDist) + ' km' : '--') + '</td>' +
-        '</tr>';
+        tfoot.innerHTML =
+            '<tr>' +
+                '<td colspan="2" style="font-weight:bold;text-align:right;">TỔNG CÁC NHÓM</td>' +
+                '<td style="text-align:center;font-weight:bold;">' + tOldCount + '</td>' +
+                '<td style="text-align:center;font-weight:bold;color:#f59e0b;">' + (AppState.isOptimizedView ? tNewCount : '--') + '</td>' +
+                '<td class="text-right" style="color:#f59e0b;font-weight:bold;">' + (AppState.isOptimizedView ? formatNum(tNewDist) + ' km' : '--') + '</td>' +
+            '</tr>';
     }
 
     function processDataAndRender() {
         const selArea = document.getElementById('sel-area').value;
         const selNPP = document.getElementById('sel-npp').value;
-        
-        let activeData = AppState.isOptimizedView ? AppState.workingData : AppState.sourceData;
-        
-        activeData = activeData.filter(r => 
-            AppState.selectedEmployees.includes(r.nv) && 
-            AppState.selectedDays.includes(r.thu) && 
-            r.area === selArea && 
-            r.npp === selNPP
+        let activeData = (AppState.isOptimizedView ? AppState.workingData : AppState.sourceData).filter(r =>
+            AppState.selectedEmployees.includes(r.nv) &&
+            AppState.selectedDays.includes(r.thu) &&
+            r.area === selArea && r.npp === selNPP
         );
-
-        renderMapOptimized(activeData); 
+        renderMapOptimized(activeData);
         renderComparisonTable();
         renderDetailTable(activeData);
-        
         document.getElementById('dashboard-section').classList.remove('hidden');
-        document.getElementById('map-toolbar-wrapper').style.display = 'flex'; 
+        document.getElementById('map-toolbar-wrapper').style.display = 'flex';
     }
 
     function renderMapOptimized(data) {
-        let seenIds = new Set(); lineLayer.clearLayers(); let allLatLngs = []; let chkLines = document.getElementById('chk-draw-lines');
+        let seenIds = new Set();
+        lineLayer.clearLayers();
+        let allLatLngs = [];
+        let chkLines = document.getElementById('chk-draw-lines');
+
         AppState.selectedEmployees.forEach((emp, empIdx) => {
             let empData = data.filter(r => r.nv === emp);
             let empPalette = AppState.selectedEmployees.length <= 1 ? palettes_single : (empIdx === 0 ? palettes_emp1 : palettes_emp2);
-            
+
             AppState.selectedDays.forEach(day => {
-                let dayData = empData.filter(r => r.thu === day); if(dayData.length === 0) return;
+                let dayData = empData.filter(r => r.thu === day);
+                if (dayData.length === 0) return;
                 let p = empPalette[day] || empPalette['Thứ 2'];
-                
+
                 const processGroup = (group, shape, bg, txt, dash) => {
-                    if(group.length === 0) return;
+                    if (group.length === 0) return;
                     group.sort((a, b) => (a._ai_order || 999) - (b._ai_order || 999));
                     let coords = [];
+
                     group.forEach((row, i) => {
                         let stt = row._ai_order !== 999 ? row._ai_order : i + 1;
-                        row._map_stt = stt; 
-
+                        row._map_stt = stt;
                         if (row.isCoordError) return;
 
-                        coords.push([row.lat, row.lng]); allLatLngs.push([row.lat, row.lng]);
-                        
+                        coords.push([row.lat, row.lng]);
+                        allLatLngs.push([row.lat, row.lng]);
+
                         let iconHtml = shape === 'marker-triangle'
-                            ? '<div aria-label="Tuyến ' + day + '" style="position:relative; width: 26px; height: 26px; display:flex; align-items:center; justify-content:center;"><svg width="26" height="26" viewBox="0 0 24 24" style="position:absolute; top:0; left:0; z-index: 1;"><path fill="' + bg + '" stroke="white" stroke-width="1.5" d="M12 2 L22 21 L2 21 Z"/></svg><span style="position:relative; z-index: 2; color:' + txt + '; font-size:11px; font-weight:bold; margin-top: 4px;">' + stt + '</span></div>'
-                            : '<div aria-label="Tuyến ' + day + '" class="route-marker ' + shape + '" style="background-color: ' + bg + '; color: ' + txt + ';">' + stt + '</div>';
-                        
-                        let markerId = row.ma_kh + "_" + day + "_" + empIdx; seenIds.add(markerId);
-                        
+                            ? '<div style="position:relative;width:26px;height:26px;display:flex;align-items:center;justify-content:center;"><svg width="26" height="26" viewBox="0 0 24 24" style="position:absolute;top:0;left:0;z-index:1;"><path fill="' + bg + '" stroke="white" stroke-width="1.5" d="M12 2 L22 21 L2 21 Z"/></svg><span style="position:relative;z-index:2;color:' + txt + ';font-size:11px;font-weight:bold;margin-top:4px;">' + stt + '</span></div>'
+                            : '<div class="route-marker ' + shape + '" style="background-color:' + bg + ';color:' + txt + ';">' + stt + '</div>';
+
+                        let markerId = row.ma_kh + '_' + day + '_' + empIdx;
+                        seenIds.add(markerId);
+
                         let m = window.currentMarkers[markerId];
                         if (!m) {
                             m = L.marker([row.lat, row.lng]).addTo(routeLayer);
@@ -1142,11 +1129,11 @@
                             m.addTo(routeLayer);
                         }
 
-                        m.setIcon(L.divIcon({ className: 'custom-div-icon', html: iconHtml, iconSize: [26,26] }));
-                        m.bindPopup("<b>" + escapeHTML(row.ten_kh) + "</b><br>STT Lộ Trình: <b>" + stt + "</b><br>Mã KH: " + escapeHTML(row.ma_kh) + "<br>NV: " + escapeHTML(row.nv) + "<br>Tần suất: " + row.freq);
+                        m.setIcon(L.divIcon({ className: 'custom-div-icon', html: iconHtml, iconSize: [26, 26] }));
+                        m.bindPopup('<b>' + escapeHTML(row.ten_kh) + '</b><br>STT Lộ Trình: <b>' + stt + '</b><br>Mã KH: ' + escapeHTML(row.ma_kh) + '<br>NV: ' + escapeHTML(row.nv) + '<br>Tần suất: ' + escapeHTML(row.freq));
 
                         m.off('click').on('click', () => {
-                            let tableRow = document.getElementById("row-" + row.ma_kh);
+                            let tableRow = document.getElementById('row-' + row.ma_kh);
                             if (tableRow) {
                                 tableRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
                                 tableRow.style.backgroundColor = '#fef08a';
@@ -1154,54 +1141,71 @@
                             }
                         });
                     });
-                    if (coords.length > 1 && chkLines && chkLines.checked) L.polyline(coords, { color: bg, weight: 3, dashArray: dash }).addTo(lineLayer);
+
+                    if (coords.length > 1 && chkLines && chkLines.checked) {
+                        L.polyline(coords, { color: bg, weight: 3, dashArray: dash }).addTo(lineLayer);
+                    }
                 };
 
-                let w13 = dayData.filter(r => r.freq === 'F4' || r.freq === 'F2-1'), w24 = dayData.filter(r => r.freq === 'F4' || r.freq === 'F2-2');
+                let w13 = dayData.filter(r => r.freq === 'F4' || r.freq === 'F2-1');
+                let w24 = dayData.filter(r => r.freq === 'F4' || r.freq === 'F2-2');
                 if (dayData.some(r => r.freq.includes('F2'))) {
-                    processGroup(w13, w13.some(r=>r.freq==='F4')?'marker-triangle':'marker-square', p.base, p.txt, AppState.isOptimizedView?'':'5,5');
-                    processGroup(w24, w24.some(r=>r.freq==='F4')?'marker-triangle':'marker-square', p.light, (AppState.selectedEmployees.length<=1 && day==='Thứ 6')?'#fff':'#000', AppState.isOptimizedView?'8,4':'2,6');
-                } else { processGroup(dayData, 'marker-circle', p.base, p.txt, AppState.isOptimizedView?'':'5,5'); }
+                    processGroup(w13, w13.some(r => r.freq === 'F4') ? 'marker-triangle' : 'marker-square', p.base, p.txt, AppState.isOptimizedView ? '' : '5,5');
+                    processGroup(w24, w24.some(r => r.freq === 'F4') ? 'marker-triangle' : 'marker-square', p.light, (AppState.selectedEmployees.length <= 1 && day === 'Thứ 6') ? '#fff' : '#000', AppState.isOptimizedView ? '8,4' : '2,6');
+                } else {
+                    processGroup(dayData, 'marker-circle', p.base, p.txt, AppState.isOptimizedView ? '' : '5,5');
+                }
             });
         });
-        for (let id in window.currentMarkers) if (!seenIds.has(id)) { routeLayer.removeLayer(window.currentMarkers[id]); delete window.currentMarkers[id]; }
-        if (AppState.isFirstMapRender && allLatLngs.length > 0) { map.fitBounds(L.latLngBounds(allLatLngs), {padding: [30, 30]}); AppState.isFirstMapRender = false; }
+
+        for (let id in window.currentMarkers) {
+            if (!seenIds.has(id)) {
+                routeLayer.removeLayer(window.currentMarkers[id]);
+                delete window.currentMarkers[id];
+            }
+        }
+        if (AppState.isFirstMapRender && allLatLngs.length > 0) {
+            map.fitBounds(L.latLngBounds(allLatLngs), { padding: [30, 30] });
+            AppState.isFirstMapRender = false;
+        }
     }
 
     window.fitMapBounds = function() { AppState.isFirstMapRender = true; processDataAndRender(); };
-    window.toggleRouteToolbarVisibility = function() { AppState.isToolbarExpanded = !AppState.isToolbarExpanded; document.getElementById('route-toggle-toolbar').style.display = AppState.isToolbarExpanded ? 'flex' : 'none'; };
-    
-    function renderDetailTable(data) {
-        const thead = document.getElementById('table-head'); 
-        const tbody = document.getElementById('table-body');
-        const months = AppState.salesMonths.length === 3 ? AppState.salesMonths : ['T-2', 'T-1', 'T'];
+    window.toggleRouteToolbarVisibility = function() {
+        AppState.isToolbarExpanded = !AppState.isToolbarExpanded;
+        document.getElementById('route-toggle-toolbar').style.display = AppState.isToolbarExpanded ? 'flex' : 'none';
+    };
 
-        const thDays = CONSTANTS.DAYS_TEXT.map(d => '<th class="sticky-header" style="top:29px; width:35px; z-index: 2;">' + d.replace('Thứ ','T').replace('Chủ nhật','CN') + '</th>').join('');
-        const thW = ['W1','W2','W3','W4'].map(w => '<th class="sticky-header" style="top:29px; width:30px; z-index: 2;">' + w + '</th>').join('');
-        const thM = months.map(m => '<th class="sticky-header ds-col" style="top:29px; width:55px; z-index: 2;">' + escapeHTML(m) + '</th>').join('');
+    function renderDetailTable(data) {
+        const thead = document.getElementById('table-head');
+        const tbody = document.getElementById('table-body');
+        const months = AppState.salesMonths.length > 0 ? AppState.salesMonths : [
+            { key: 'M1', label: 'T-2' }, { key: 'M2', label: 'T-1' }, { key: 'M3', label: 'T' }
+        ];
+
+        const thDays = CONSTANTS.DAYS_TEXT.map(d => '<th class="sticky-header" style="top:29px;width:35px;z-index:2;">' + d.replace('Thứ ', 'T').replace('Chủ nhật', 'CN') + '</th>').join('');
+        const thW = ['W1', 'W2', 'W3', 'W4'].map(w => '<th class="sticky-header" style="top:29px;width:30px;z-index:2;">' + w + '</th>').join('');
+        const thM = months.map(m => '<th class="sticky-header ds-col" style="top:29px;width:55px;z-index:2;">' + escapeHTML(m.label) + '</th>').join('');
 
         thead.innerHTML =
             '<tr>' +
-                '<th class="sticky-header" rowspan="2" style="z-index: 3;">STT</th>' +
-                '<th class="sticky-header" rowspan="2" style="width:30px; z-index: 3;" title="Loại khách">🗑️</th>' +
-                '<th class="sticky-header" rowspan="2" style="z-index: 3;">Mã KH</th>' +
-                '<th class="sticky-header" rowspan="2" style="z-index: 3;">Tên KH</th>' +
-                '<th class="sticky-header" colspan="7" style="z-index: 3;">Lộ trình</th>' +
-                '<th class="sticky-header" colspan="4" style="z-index: 3;">Tần Suất</th>' +
-                '<th class="sticky-header ds-col" colspan="3" style="z-index: 3;">Doanh Số (đ)</th>' +
-                '<th class="sticky-header coord-col" colspan="2" style="z-index: 3;">Tọa Độ</th>' +
+                '<th class="sticky-header" rowspan="2" style="z-index:3;">STT</th>' +
+                '<th class="sticky-header" rowspan="2" style="width:30px;z-index:3;" title="Loại khách">🗑️</th>' +
+                '<th class="sticky-header" rowspan="2" style="z-index:3;">Mã KH</th>' +
+                '<th class="sticky-header" rowspan="2" style="z-index:3;">Tên KH</th>' +
+                '<th class="sticky-header" colspan="7" style="z-index:3;">Lộ trình</th>' +
+                '<th class="sticky-header" colspan="4" style="z-index:3;">Tần Suất</th>' +
+                '<th class="sticky-header ds-col" colspan="' + months.length + '" style="z-index:3;">Doanh Số (đ)</th>' +
+                '<th class="sticky-header coord-col" colspan="2" style="z-index:3;">Tọa Độ</th>' +
             '</tr>' +
             '<tr>' +
-                thDays +
-                thW +
-                thM +
-                '<th class="sticky-header coord-col" style="top:29px; width:60px; z-index: 2;">Lat</th>' +
-                '<th class="sticky-header coord-col" style="top:29px; width:60px; z-index: 2;">Lng</th>' +
+                thDays + thW + thM +
+                '<th class="sticky-header coord-col" style="top:29px;width:60px;z-index:2;">Lat</th>' +
+                '<th class="sticky-header coord-col" style="top:29px;width:60px;z-index:2;">Lng</th>' +
             '</tr>';
-        
+
         let htmlRows = [];
         let baseData = AppState.isOptimizedView ? AppState.workingData : AppState.sourceData;
-
         let sortedTableData = [...data];
         if (AppState.selectedDays.length === 1) {
             sortedTableData.sort((a, b) => (a._map_stt || 999) - (b._map_stt || 999));
@@ -1210,55 +1214,46 @@
         }
 
         sortedTableData.forEach(row => {
-            let allCustRecords = baseData.filter(r => r.ma_kh === row.ma_kh);
-            let custDays = new Set(allCustRecords.map(r => r.thu));
+            let custDays = new Set(baseData.filter(r => r.ma_kh === row.ma_kh).map(r => r.thu));
+            const getX = day => custDays.has(day) ? '<span style="color:var(--danger);font-weight:900;font-size:14px;">x</span>' : '';
+            const getW = hasW => hasW ? '<span style="color:#1e40af;font-weight:900;font-size:14px;">x</span>' : '';
+            const isF4 = row.freq === 'F4', isF21 = row.freq === 'F2-1', isF22 = row.freq === 'F2-2';
 
-            const getX = (day) => custDays.has(day) ? '<span style="color:var(--danger); font-weight:900; font-size:14px;">x</span>' : '';
-            const getW = (hasW) => hasW ? '<span style="color:#1e40af; font-weight:900; font-size:14px;">x</span>' : '';
-            
-            const isF4 = row.freq === 'F4'; const isF21 = row.freq === 'F2-1'; const isF22 = row.freq === 'F2-2';
             const dsKH = AppState.salesData[row.ma_kh] || {};
-            const salesCellsHtml = months.map((m, idx) => {
-                const val = formatNum(dsKH[m] || 0);
+            const salesHtml = months.map((m, idx) => {
+                const v = formatNum(dsKH[m.key] || 0);
                 const bg = idx % 2 === 0 ? '#fffbeb' : '#fef3c7';
-                return '<td class="text-right" style="background:' + bg + ';">' + (val !== '0' ? val : '-') + '</td>';
+                return '<td class="text-right" style="background:' + bg + ';">' + (v !== '0' ? v : '-') + '</td>';
             }).join('');
-            
-            let displaySTT = row._map_stt || (row._ai_order !== 999 ? row._ai_order : (row.sttRaw || row.rawIndex || ""));
-            
-            let trClass = "hover-row";
-            let trTitle = "";
+
+            let displaySTT = row._map_stt || (row._ai_order !== 999 ? row._ai_order : (row.sttRaw || row.rawIndex || ''));
+            let trClass = 'hover-row';
+            let trTitle = '';
             if (row.isCoordError) {
-                trClass += " coord-error-row";
-                trTitle = "LỖI TỌA ĐỘ - Địa chỉ: " + escapeHTML(row.dia_chi);
+                trClass += ' coord-error-row';
+                trTitle = 'LỖI TỌA ĐỘ - Địa chỉ: ' + escapeHTML(row.dia_chi);
             } else if (row.isDuplicateCoord) {
-                trClass += " dup-coord-row";
+                trClass += ' dup-coord-row';
             }
 
             let daysHtml = CONSTANTS.DAYS_TEXT.map(d => {
-                let bgCol = (d === 'Thứ 3' || d === 'Thứ 5' || d === 'Thứ 7') ? '#fff' : (d === 'Chủ nhật' ? '#fef2f2' : '#f8fafc');
-                return '<td class="edit-cell" style="text-align:center; background:' + bgCol + ';" onclick="toggleRouteDay(\'' + row.ma_kh + '\', \'' + d + '\')">' + getX(d) + '</td>';
+                let bg = (d === 'Thứ 3' || d === 'Thứ 5' || d === 'Thứ 7') ? '#fff' : (d === 'Chủ nhật' ? '#fef2f2' : '#f8fafc');
+                return '<td class="edit-cell" style="background:' + bg + ';" onclick="toggleRouteDay(\'' + escapeHTML(row.ma_kh) + '\',\'' + d + '\')">' + getX(d) + '</td>';
             }).join('');
 
-            let freq1Html = '<td class="edit-cell" style="text-align:center; background:#f0fdfa;" onclick="toggleFreq(\'' + row.ma_kh + '\', \'W1\')">' + getW(isF4 || isF21) + '</td>';
-            let freq2Html = '<td class="edit-cell" style="text-align:center; background:#f0fdfa;" onclick="toggleFreq(\'' + row.ma_kh + '\', \'W2\')">' + getW(isF4 || isF22) + '</td>';
-            let freq3Html = '<td class="edit-cell" style="text-align:center; background:#f0fdfa;" onclick="toggleFreq(\'' + row.ma_kh + '\', \'W3\')">' + getW(isF4 || isF21) + '</td>';
-            let freq4Html = '<td class="edit-cell" style="text-align:center; background:#f0fdfa;" onclick="toggleFreq(\'' + row.ma_kh + '\', \'W4\')">' + getW(isF4 || isF22) + '</td>';
+            let freqHtml =
+                '<td class="edit-cell" style="background:#f0fdfa;" onclick="toggleFreq(\'' + escapeHTML(row.ma_kh) + '\',\'W1\')">' + getW(isF4 || isF21) + '</td>' +
+                '<td class="edit-cell" style="background:#f0fdfa;" onclick="toggleFreq(\'' + escapeHTML(row.ma_kh) + '\',\'W2\')">' + getW(isF4 || isF22) + '</td>' +
+                '<td class="edit-cell" style="background:#f0fdfa;" onclick="toggleFreq(\'' + escapeHTML(row.ma_kh) + '\',\'W3\')">' + getW(isF4 || isF21) + '</td>' +
+                '<td class="edit-cell" style="background:#f0fdfa;" onclick="toggleFreq(\'' + escapeHTML(row.ma_kh) + '\',\'W4\')">' + getW(isF4 || isF22) + '</td>';
 
             htmlRows.push(
-                '<tr id="row-' + escapeHTML(row.ma_kh) + '" class="' + trClass + '" title="' + trTitle + '" onmouseenter="highlightMarker(\'' + row.ma_kh + '\')" onmouseleave="resetHighlightMarker(\'' + row.ma_kh + '\')">' +
-                    '<td style="text-align:center;">' +
-                        '<input type="number" class="stt-input" value="' + displaySTT + '" onchange="updateOrder(\'' + row.ma_kh + '\', \'' + row.thu + '\', this.value)">' +
-                    '</td>' +
-                    '<td class="text-center"><button class="btn-remove" onclick="removeCustomer(\'' + row.ma_kh + '\')">×</button></td>' +
-                    '<td style="font-weight:600; color:#1e40af;">' + escapeHTML(row.ma_kh) + '</td>' +
-                    '<td style="white-space: normal;">' + escapeHTML(row.ten_kh) + '</td>' +
-                    daysHtml +
-                    freq1Html +
-                    freq2Html +
-                    freq3Html +
-                    freq4Html +
-                    salesCellsHtml +
+                '<tr id="row-' + escapeHTML(row.ma_kh) + '" class="' + trClass + '" title="' + trTitle + '" onmouseenter="highlightMarker(\'' + escapeHTML(row.ma_kh) + '\')" onmouseleave="resetHighlightMarker(\'' + escapeHTML(row.ma_kh) + '\')">' +
+                    '<td class="text-center"><input type="number" class="stt-input" value="' + displaySTT + '" onchange="updateOrder(\'' + escapeHTML(row.ma_kh) + '\',\'' + row.thu + '\',this.value)"></td>' +
+                    '<td class="text-center"><button class="btn-remove" onclick="removeCustomer(\'' + escapeHTML(row.ma_kh) + '\')">×</button></td>' +
+                    '<td style="font-weight:600;color:#1e40af;">' + escapeHTML(row.ma_kh) + '</td>' +
+                    '<td class="whitespace-normal">' + escapeHTML(row.ten_kh) + '</td>' +
+                    daysHtml + freqHtml + salesHtml +
                     '<td class="text-center bg-slate-100 font-bold">' + (row.lat || '-') + '</td>' +
                     '<td class="text-center bg-slate-100 font-bold">' + (row.lng || '-') + '</td>' +
                 '</tr>'
@@ -1269,220 +1264,206 @@
     }
 
     /* =========================================
-       7. AI INTEGRATION & EXPORT
+       7. AI OPTIMIZATION, PING & EXPORT EXCEL
        ========================================= */
     async function optimizeRouteWithAI() {
         let dataToOptimize = AppState.workingData.filter(r => AppState.selectedDays.includes(r.thu));
-        if (dataToOptimize.length < 3) return showToast("Quá ít khách hàng để tối ưu", 'warning');
-        
-        executeMutation(() => {}); 
+        if (dataToOptimize.length < 3) return showToast('Quá ít khách hàng để tối ưu', 'warning');
+
+        executeMutation(() => {});
         document.getElementById('ai-loading-overlay').classList.remove('hidden');
         document.getElementById('ai-progress-fill').style.width = '60%';
-        
+
         try {
             const baseUrl = document.getElementById('sel-api-line').value;
-            const payload = dataToOptimize.filter(r => !r.isCoordError).map(r => ({ id: r.ma_kh, lat: r.lat, lng: r.lng, currentDay: r.thu, currentFreq: r.freq }));
-            const response = await fetch(baseUrl + '/api/optimizeRoute', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ locations: payload, availableDays: AppState.selectedDays }) });
-            if (!response.ok) throw new Error("Lỗi Server AI");
-            
+            const payload = dataToOptimize
+                .filter(r => !r.isCoordError)
+                .map(r => ({ id: r.ma_kh, lat: r.lat, lng: r.lng, currentDay: r.thu, currentFreq: r.freq }));
+
+            const response = await fetch(baseUrl + '/api/optimizeRoute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ locations: payload, availableDays: AppState.selectedDays })
+            });
+            if (!response.ok) throw new Error('Lỗi Server AI');
+
             const aiResults = (await response.json()).optimized_data;
             document.getElementById('ai-progress-fill').style.width = '100%';
 
             let resultsCopy = [...aiResults];
-
             AppState.workingData.forEach(row => {
                 if (AppState.selectedDays.includes(row.thu)) {
                     let matchIdx = resultsCopy.findIndex(i => i.id === row.ma_kh && i.day === row.thu);
-                    
                     if (matchIdx !== -1) {
                         let match = resultsCopy[matchIdx];
                         row.thu = match.day;
                         row._ai_order = match.order;
-                        if(match.freq) row.freq = match.freq;
-                        
+                        if (match.freq) row.freq = match.freq;
                         resultsCopy.splice(matchIdx, 1);
                     }
                 }
             });
-            
-            showToast("✨ Đã áp dụng đề xuất AI cho " + payload.length + " khách!");
-            AppState.isFirstMapRender = true; processDataAndRender();
-        } catch (error) { showToast(error.message, 'error'); } 
-        finally { document.getElementById('ai-loading-overlay').classList.add('hidden'); }
+
+            showToast('✨ Đã áp dụng đề xuất AI cho ' + payload.length + ' khách!');
+            AppState.isFirstMapRender = true;
+            processDataAndRender();
+        } catch (error) {
+            showToast(error.message, 'error');
+        } finally {
+            document.getElementById('ai-loading-overlay').classList.add('hidden');
+        }
     }
-    
+
     window.exportDetailToExcel = function() {
         let activeData = AppState.workingData.filter(r => AppState.selectedDays.includes(r.thu));
-        if (activeData.length === 0) return showToast("Không có dữ liệu!", 'warning');
+        if (activeData.length === 0) return showToast('Không có dữ liệu!', 'warning');
 
-        const months = AppState.salesMonths.length === 3 ? AppState.salesMonths : ['T-2', 'T-1', 'T'];
+        const months = [
+            AppState.salesMonths[0] || { key: 'M1', label: 'T-2' },
+            AppState.salesMonths[1] || { key: 'M2', label: 'T-1' },
+            AppState.salesMonths[2] || { key: 'M3', label: 'T' }
+        ];
 
         let cMap = new Map();
         activeData.forEach(row => {
             if (!cMap.has(row.ma_kh)) {
-                let displaySTT = row._map_stt || (row._ai_order !== 999 ? row._ai_order : (row.sttRaw || row.rawIndex || ""));
+                let displaySTT = row._map_stt || (row._ai_order !== 999 ? row._ai_order : (row.sttRaw || row.rawIndex || ''));
                 cMap.set(row.ma_kh, { ...row, days: new Set(), finalSTT: displaySTT });
             }
             cMap.get(row.ma_kh).days.add(row.thu);
         });
 
-        let excelRows = [];
-        
-        let headerRow1 = [
-            "STT", "Mã đơn vị", "Tên đơn vị", "Mã tuyến", "Tên nhân viên", 
-            "Mã khách hàng", "Tên khách hàng", "Địa chỉ", "Trạng thái tham gia", 
-            "Từ ngày tham gia\n(dd/mm/yyyy)", "Đến ngày tham gia\n(dd/mm/yyyy)", 
-            "LỘ TRÌNH", "", "", "", "", "", "", 
-            "TẦN SUẤT", "", "", "",
-            "Vĩ độ (Lat)", "Kinh độ (Lng)", "Khu vực",
-            "Doanh số " + months[0], "Doanh số " + months[1], "Doanh số " + months[2]
+        let excelRows = [
+            [
+                'STT', 'Mã đơn vị', 'Tên đơn vị', 'Mã tuyến', 'Tên nhân viên',
+                'Mã khách hàng', 'Tên khách hàng', 'Địa chỉ', 'Trạng thái tham gia',
+                'Từ ngày tham gia\n(dd/mm/yyyy)', 'Đến ngày tham gia\n(dd/mm/yyyy)',
+                'LỘ TRÌNH', '', '', '', '', '', '',
+                'TẦN SUẤT', '', '', '',
+                'Vĩ độ (Lat)', 'Kinh độ (Lng)', 'Khu vực',
+                'Doanh số ' + months[0].label, 'Doanh số ' + months[1].label, 'Doanh số ' + months[2].label
+            ],
+            [
+                '', '', '', '', '', '', '', '', '', '', '',
+                'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN',
+                'W1', 'W2', 'W3', 'W4',
+                '', '', '', '', '', ''
+            ]
         ];
-        
-        let headerRow2 = [
-            "", "", "", "", "", "", "", "", "", "", "", 
-            "T2", "T3", "T4", "T5", "T6", "T7", "CN", 
-            "W1", "W2", "W3", "W4",
-            "", "", "", "", "", ""
-        ];
-        
-        excelRows.push(headerRow1);
-        excelRows.push(headerRow2);
 
-        let exportList = Array.from(cMap.values()).sort((a, b) => {
-            let sttA = parseInt(a.finalSTT) || 9999;
-            let sttB = parseInt(b.finalSTT) || 9999;
-            return sttA - sttB;
-        });
-
+        let exportList = Array.from(cMap.values()).sort((a, b) => (parseInt(a.finalSTT, 10) || 9999) - (parseInt(b.finalSTT, 10) || 9999));
         let sttCounter = 1;
-        exportList.forEach((cust) => {
-            let ma_kh = cust.ma_kh;
-            let row = new Array(28).fill(""); 
-            let originalRow = AppState.rawExcelData.find(r => r && String(r[5]).trim() === String(ma_kh).trim());
 
-            if (originalRow) {
-                row[1] = originalRow[1] || "";
-                row[2] = originalRow[2] || "";
-                row[3] = originalRow[3] || "";
-                row[4] = originalRow[4] || "";
-                row[6] = originalRow[6] || cust.ten_kh || "";
-                row[7] = originalRow[7] || cust.dia_chi || "";
-                row[8] = originalRow[8] || "";
-                row[9] = originalRow[9] || "";
-                row[10] = originalRow[10] || "";
-                row[22] = originalRow[22] !== undefined ? originalRow[22] : (cust.lat || "");
-                row[23] = originalRow[23] !== undefined ? originalRow[23] : (cust.lng || "");
-                row[24] = originalRow[24] !== undefined ? originalRow[24] : (cust.area || "Khác"); 
+        exportList.forEach(cust => {
+            let ma_kh = cust.ma_kh;
+            let row = new Array(28).fill('');
+            let orig = AppState.rawExcelData.find(r => r && String(r[5]).trim() === String(ma_kh).trim());
+
+            if (orig) {
+                row[1] = orig[1] || ''; row[2] = orig[2] || ''; row[3] = orig[3] || ''; row[4] = orig[4] || '';
+                row[6] = orig[6] || cust.ten_kh || ''; row[7] = orig[7] || cust.dia_chi || '';
+                row[8] = orig[8] || ''; row[9] = orig[9] || ''; row[10] = orig[10] || '';
+                row[22] = orig[22] !== undefined ? orig[22] : (cust.lat || '');
+                row[23] = orig[23] !== undefined ? orig[23] : (cust.lng || '');
+                row[24] = orig[24] !== undefined ? orig[24] : (cust.area || 'Khác');
             } else {
-                row[4] = cust.nv || "";
-                row[6] = cust.ten_kh || "";
-                row[7] = cust.dia_chi || "";
-                row[22] = cust.lat || "";
-                row[23] = cust.lng || "";
-                row[24] = cust.area || "Khác";
+                row[4] = cust.nv || ''; row[6] = cust.ten_kh || ''; row[7] = cust.dia_chi || '';
+                row[22] = cust.lat || ''; row[23] = cust.lng || ''; row[24] = cust.area || 'Khác';
             }
 
-            row[0] = cust.finalSTT !== "" ? cust.finalSTT : sttCounter++; 
+            row[0] = cust.finalSTT !== '' ? cust.finalSTT : sttCounter++;
             row[5] = ma_kh;
-
-            CONSTANTS.DAYS_TEXT.forEach((day, idx) => {
-                row[11 + idx] = cust.days.has(day) ? "x" : "";
-            });
-
-            row[18] = ['F4', 'F2-1'].includes(cust.freq) ? "x" : "";
-            row[19] = ['F4', 'F2-2'].includes(cust.freq) ? "x" : "";
-            row[20] = ['F4', 'F2-1'].includes(cust.freq) ? "x" : "";
-            row[21] = ['F4', 'F2-2'].includes(cust.freq) ? "x" : "";
+            CONSTANTS.DAYS_TEXT.forEach((day, idx) => { row[11 + idx] = cust.days.has(day) ? 'x' : ''; });
+            row[18] = ['F4', 'F2-1'].includes(cust.freq) ? 'x' : '';
+            row[19] = ['F4', 'F2-2'].includes(cust.freq) ? 'x' : '';
+            row[20] = ['F4', 'F2-1'].includes(cust.freq) ? 'x' : '';
+            row[21] = ['F4', 'F2-2'].includes(cust.freq) ? 'x' : '';
 
             let dsKH = AppState.salesData[ma_kh] || {};
-            row[25] = dsKH[months[0]] || 0;
-            row[26] = dsKH[months[1]] || 0;
-            row[27] = dsKH[months[2]] || 0;
-
+            row[25] = dsKH[months[0].key] || 0;
+            row[26] = dsKH[months[1].key] || 0;
+            row[27] = dsKH[months[2].key] || 0;
             excelRows.push(row);
         });
 
         let ws = XLSX.utils.aoa_to_sheet(excelRows);
-
         ws['!merges'] = [
-            { s: { r: 0, c: 0 }, e: { r: 1, c: 0 } },   
-            { s: { r: 0, c: 1 }, e: { r: 1, c: 1 } },   
-            { s: { r: 0, c: 2 }, e: { r: 1, c: 2 } },
-            { s: { r: 0, c: 3 }, e: { r: 1, c: 3 } },
-            { s: { r: 0, c: 4 }, e: { r: 1, c: 4 } },
-            { s: { r: 0, c: 5 }, e: { r: 1, c: 5 } },
-            { s: { r: 0, c: 6 }, e: { r: 1, c: 6 } },
-            { s: { r: 0, c: 7 }, e: { r: 1, c: 7 } },
-            { s: { r: 0, c: 8 }, e: { r: 1, c: 8 } },
-            { s: { r: 0, c: 9 }, e: { r: 1, c: 9 } },
-            { s: { r: 0, c: 10 }, e: { r: 1, c: 10 } }, 
-            { s: { r: 0, c: 11 }, e: { r: 0, c: 17 } }, 
+            { s: { r: 0, c: 0 }, e: { r: 1, c: 0 } }, { s: { r: 0, c: 1 }, e: { r: 1, c: 1 } },
+            { s: { r: 0, c: 2 }, e: { r: 1, c: 2 } }, { s: { r: 0, c: 3 }, e: { r: 1, c: 3 } },
+            { s: { r: 0, c: 4 }, e: { r: 1, c: 4 } }, { s: { r: 0, c: 5 }, e: { r: 1, c: 5 } },
+            { s: { r: 0, c: 6 }, e: { r: 1, c: 6 } }, { s: { r: 0, c: 7 }, e: { r: 1, c: 7 } },
+            { s: { r: 0, c: 8 }, e: { r: 1, c: 8 } }, { s: { r: 0, c: 9 }, e: { r: 1, c: 9 } },
+            { s: { r: 0, c: 10 }, e: { r: 1, c: 10 } },
+            { s: { r: 0, c: 11 }, e: { r: 0, c: 17 } },
             { s: { r: 0, c: 18 }, e: { r: 0, c: 21 } },
-            { s: { r: 0, c: 22 }, e: { r: 1, c: 22 } }, 
-            { s: { r: 0, c: 23 }, e: { r: 1, c: 23 } },
-            { s: { r: 0, c: 24 }, e: { r: 1, c: 24 } }, 
-            { s: { r: 0, c: 25 }, e: { r: 1, c: 25 } }, 
-            { s: { r: 0, c: 26 }, e: { r: 1, c: 26 } }, 
-            { s: { r: 0, c: 27 }, e: { r: 1, c: 27 } }
+            { s: { r: 0, c: 22 }, e: { r: 1, c: 22 } }, { s: { r: 0, c: 23 }, e: { r: 1, c: 23 } },
+            { s: { r: 0, c: 24 }, e: { r: 1, c: 24 } }, { s: { r: 0, c: 25 }, e: { r: 1, c: 25 } },
+            { s: { r: 0, c: 26 }, e: { r: 1, c: 26 } }, { s: { r: 0, c: 27 }, e: { r: 1, c: 27 } }
         ];
 
         const headerStyle = {
-            font: { bold: true, name: "Arial", sz: 10 },
-            alignment: { horizontal: "center", vertical: "center", wrapText: true },
-            fill: { fgColor: { rgb: "E2EFDA" } }, 
+            font: { bold: true, name: 'Arial', sz: 10 },
+            alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+            fill: { fgColor: { rgb: 'E2EFDA' } },
             border: {
-                top: { style: "thin", color: { auto: 1 } }, bottom: { style: "thin", color: { auto: 1 } },
-                left: { style: "thin", color: { auto: 1 } }, right: { style: "thin", color: { auto: 1 } }
+                top: { style: 'thin', color: { auto: 1 } }, bottom: { style: 'thin', color: { auto: 1 } },
+                left: { style: 'thin', color: { auto: 1 } }, right: { style: 'thin', color: { auto: 1 } }
             }
         };
-
         const dataStyle = {
-            font: { name: "Arial", sz: 10 },
+            font: { name: 'Arial', sz: 10 },
             border: {
-                top: { style: "thin", color: { rgb: "CCCCCC" } }, bottom: { style: "thin", color: { rgb: "CCCCCC" } },
-                left: { style: "thin", color: { rgb: "CCCCCC" } }, right: { style: "thin", color: { rgb: "CCCCCC" } }
+                top: { style: 'thin', color: { rgb: 'CCCCCC' } }, bottom: { style: 'thin', color: { rgb: 'CCCCCC' } },
+                left: { style: 'thin', color: { rgb: 'CCCCCC' } }, right: { style: 'thin', color: { rgb: 'CCCCCC' } }
             }
         };
 
         for (let R = 0; R < excelRows.length; R++) {
             for (let C = 0; C <= 27; C++) {
-                let cellRef = XLSX.utils.encode_cell({ r: R, c: C });
-                if (!ws[cellRef]) ws[cellRef] = { t: 's', v: '' }; 
-                
+                let ref = XLSX.utils.encode_cell({ r: R, c: C });
+                if (!ws[ref]) ws[ref] = { t: 's', v: '' };
                 if (R === 0 || R === 1) {
-                    let isRedText = (C === 1 || C === 3 || C === 5 || C === 9 || C === 10);
-                    ws[cellRef].s = { 
-                        ...headerStyle, 
-                        font: { ...headerStyle.font, color: { rgb: isRedText ? "FF0000" : "000000" } } 
-                    };
+                    let isRed = (C === 1 || C === 3 || C === 5 || C === 9 || C === 10);
+                    ws[ref].s = { ...headerStyle, font: { ...headerStyle.font, color: { rgb: isRed ? 'FF0000' : '000000' } } };
                 } else {
                     let isCenter = (C === 0 || (C >= 11 && C <= 21));
-                    ws[cellRef].s = {
-                        ...dataStyle,
-                        alignment: isCenter ? { horizontal: "center", vertical: "center" } : undefined
-                    };
+                    ws[ref].s = { ...dataStyle, alignment: isCenter ? { horizontal: 'center', vertical: 'center' } : undefined };
                 }
             }
         }
 
         ws['!cols'] = [
-            { wch: 5 }, { wch: 10 }, { wch: 15 }, { wch: 15 }, { wch: 22 }, 
-            { wch: 15 }, { wch: 30 }, { wch: 35 }, { wch: 15 }, { wch: 18 }, { wch: 18 }, 
-            { wch: 5 }, { wch: 5 }, { wch: 5 }, { wch: 5 }, { wch: 5 }, { wch: 5 }, { wch: 5 }, 
+            { wch: 5 }, { wch: 10 }, { wch: 15 }, { wch: 15 }, { wch: 22 },
+            { wch: 15 }, { wch: 30 }, { wch: 35 }, { wch: 15 }, { wch: 18 }, { wch: 18 },
+            { wch: 5 }, { wch: 5 }, { wch: 5 }, { wch: 5 }, { wch: 5 }, { wch: 5 }, { wch: 5 },
             { wch: 5 }, { wch: 5 }, { wch: 5 }, { wch: 5 },
-            { wch: 14 }, { wch: 14 }, 
-            { wch: 15 }, { wch: 12 }, { wch: 12 }, { wch: 12 }
+            { wch: 14 }, { wch: 14 }, { wch: 15 }, { wch: 13 }, { wch: 13 }, { wch: 13 }
         ];
 
-        let wb = XLSX.utils.book_new(); 
-        XLSX.utils.book_append_sheet(wb, ws, "MasterRoute");
-        XLSX.writeFile(wb, "BAN_CHINH_SUA_TUYEN_" + AppState.selectedEmployees.join('_') + ".xlsx"); 
-        showToast("Tải Excel thành công", 'success');
+        let wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'MasterRoute');
+        XLSX.writeFile(wb, 'BAN_CHINH_SUA_TUYEN_' + AppState.selectedEmployees.join('_') + '.xlsx');
+        showToast('Tải Excel thành công', 'success');
     };
 
     async function checkServerStatus() {
-        const b = document.getElementById('server-status-badge'); b.innerHTML = "⏳ Ping..."; b.className = "cursor-pointer text-yellow-700 bg-yellow-100 border border-yellow-300 px-1 rounded text-xs";
-        try { if ((await fetch(document.getElementById('sel-api-line').value + '/api/optimizeRoute', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ping: true}) })).ok) { b.innerHTML = "🟢 OK"; b.className = "cursor-pointer text-emerald-700 bg-emerald-100 border border-emerald-300 px-1 rounded text-xs"; } else throw new Error(); } catch(e) { b.innerHTML = "🔴 Lỗi"; b.className = "cursor-pointer text-red-700 bg-red-100 border border-red-300 px-1 rounded text-xs"; }
+        const b = document.getElementById('server-status-badge');
+        b.innerHTML = '⏳ Ping...';
+        b.style.cssText = 'cursor:pointer;color:#a16207;background:#fef9c3;border:1px solid #fde047;padding:1px 4px;border-radius:4px;font-size:11px;';
+        try {
+            const res = await fetch(document.getElementById('sel-api-line').value + '/api/optimizeRoute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ping: true })
+            });
+            if (res.ok) {
+                b.innerHTML = '🟢 OK';
+                b.style.cssText = 'cursor:pointer;color:#047857;background:#d1fae5;border:1px solid #6ee7b7;padding:1px 4px;border-radius:4px;font-size:11px;';
+            } else throw new Error();
+        } catch (e) {
+            b.innerHTML = '🔴 Lỗi';
+            b.style.cssText = 'cursor:pointer;color:#b91c1c;background:#fee2e2;border:1px solid #fca5a5;padding:1px 4px;border-radius:4px;font-size:11px;';
+        }
     }
 </script>
 </body>
