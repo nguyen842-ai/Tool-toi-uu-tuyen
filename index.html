@@ -689,7 +689,7 @@
             }
             AppState.rawExcelData = allJson;
             processRawExcelData(allJson);
-            renderStatus('statusRoute', '✅ Đã tải file (' + files[0].name + ')', '#16a34a');
+            renderStatus('statusRoute', '✅ Đã tải tuyến', '#16a34a');
             setupFilters();
         } catch (err) {
             console.error(err);
@@ -701,7 +701,7 @@
     async function loadDataFromSupabase() {
         const btn = document.getElementById('btnLoadData');
         btn.disabled = true;
-        renderStatus('statusRoute', '⌛ Đang tải tuyen.zip...', '#ea580c');
+        renderStatus('statusRoute', '⌛ Đang tải tuyến...', '#ea580c');
 
         try {
             const { data: { session } } = await supabaseClient.auth.getSession();
@@ -745,7 +745,7 @@
             await salesPromise;
             AppState.rawExcelData = json;
             processRawExcelData(json);
-            renderStatus('statusRoute', '✅ Đã tải ' + loadedName, '#16a34a');
+            renderStatus('statusRoute', '✅ Đã tải xong!', '#16a34a');
             setupFilters();
         } catch (err) {
             console.error(err);
